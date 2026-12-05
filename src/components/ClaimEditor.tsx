@@ -1,14 +1,14 @@
 import { FormEvent, useState } from 'react';
+import { getEditorName, saveEditorName } from '../lib/editor';
 import { supabase } from '../lib/supabase';
-import type { PublicInvitation } from '../lib/types';
+import type { PublicChapter, PublicClaimant } from '../lib/types';
+import ChapterSelect, { LockedChapter } from './ChapterSelect';
 
-type Claimant = PublicInvitation['claimants'][number];
-
-const EDITOR_KEY = 'jci-invite-editor-name';
+type Claimant = PublicClaimant;
 
 /** Inline edit / cancel panel for one claim, used by anyone holding the invitation link. */
-export default function ClaimEditor({ inviteId, code, claimant, mode, onDone, onClose, errorText }: {
-  inviteId: string; code: string; claimant: Claimant; mode: 'edit' | 'cancel';
+export default function ClaimEditor({ inviteId, code, claimant, chapters, chapterLocked = false, mode, onDone, onClose, errorText }: {
+  inviteId: string; code: string; claimant: Claimant; chapters: PublicChapter[]; chapterLocked?: boolean; mode: 'edit' | 'cancel';
   onDone: (message: string) => void; onClose: () => void; errorText: (raw: string) => string;
 }) {
   const [busy, setBusy] = useState(false);
@@ -21,7 +21,7 @@ export default function ClaimEditor({ inviteId, code, claimant, mode, onDone, on
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const editor = String(f.get('editor')).trim();
-    try { localStorage.setItem(EDITOR_KEY, editor); } catch { /* private mode */ }
+    saveEditorName(editor);
     setBusy(true); setError('');
     if (mode === 'cancel') {
       const { error: err } = await supabase.rpc('cancel_invitation_claim', {
@@ -34,7 +34,8 @@ export default function ClaimEditor({ inviteId, code, claimant, mode, onDone, on
     }
     const { data, error: err } = await supabase.rpc('edit_invitation_claim', {
       p_id: inviteId, p_code: code, p_reservation: claimant.id, p_editor: editor,
-      p_name: name, p_email: email, p_position: String(f.get('position')), p_chapter: String(f.get('chapter')),
+      p_name: name, p_email: email, p_position: String(f.get('position')), p_chapter: String(f.get('chapter') ?? ''),
+      p_chapter_id: String(f.get('chapter_id') ?? '') || null,
       p_mobile: String(f.get('mobile')), p_messenger: String(f.get('messenger')),
     });
     setBusy(false);
@@ -45,7 +46,7 @@ export default function ClaimEditor({ inviteId, code, claimant, mode, onDone, on
       : 'Changes saved.');
   }
 
-  const savedEditor = (() => { try { return localStorage.getItem(EDITOR_KEY) ?? ''; } catch { return ''; } })();
+  const savedEditor = getEditorName();
 
   return (
     <form onSubmit={submit} className="mt-3 space-y-3 rounded-lg border border-line bg-mist p-4">
@@ -70,13 +71,15 @@ export default function ClaimEditor({ inviteId, code, claimant, mode, onDone, on
           <p className="text-xs text-muted">
             {personChanged
               ? 'You are replacing the attendee. Fill in all of the new person\'s details below. Their RSVP will be reviewed again, and any QR ticket already sent stops working.'
-              : 'Leave a field blank to keep what is on file. Only name and email are shown here for privacy.'}
+              : 'Leave a field blank to keep what is on file. Mobile and Messenger are not shown here for privacy.'}
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <div><label className="label" htmlFor={`position-${claimant.id}`}>Position</label>
               <input id={`position-${claimant.id}`} name="position" className="input" maxLength={120} required={personChanged} placeholder={personChanged ? '' : 'Keep current'} /></div>
             <div><label className="label" htmlFor={`chapter-${claimant.id}`}>Chapter</label>
-              <input id={`chapter-${claimant.id}`} name="chapter" className="input" maxLength={160} required={personChanged} placeholder={personChanged ? '' : 'Keep current'} /></div>
+              {chapterLocked
+                ? <LockedChapter id={`chapter-${claimant.id}`} name={claimant.chapter} />
+                : <ChapterSelect id={`chapter-${claimant.id}`} chapters={chapters} keepLabel={`Keep current (${claimant.chapter})`} />}</div>
             <div><label className="label" htmlFor={`mobile-${claimant.id}`}>Mobile number</label>
               <input id={`mobile-${claimant.id}`} name="mobile" type="tel" className="input" maxLength={25} pattern="\+?[0-9][0-9 ()\-]{6,24}" required={personChanged} placeholder={personChanged ? '0917 123 4567' : 'Keep current'} /></div>
             <div><label className="label" htmlFor={`messenger-${claimant.id}`}>Messenger link <span className="font-normal text-muted">(optional)</span></label>

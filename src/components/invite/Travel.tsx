@@ -1,0 +1,376 @@
+import { FormEvent, useMemo, useState, type ReactNode } from 'react';
+import { TRAVEL } from '../../content/site';
+import { getEditorName, saveEditorName } from '../../lib/editor';
+import { fmtStamp } from '../../lib/format';
+import { supabase } from '../../lib/supabase';
+import { fmtClock, fmtDay, mapsSearch, nights, trackUrl } from '../../lib/travel';
+import type { PublicClaimant, PublicFlight, PublicInvitation, PublicStay } from '../../lib/types';
+
+type Direction = 'arrival' | 'departure';
+type Editing = { kind: 'flight'; direction: Direction; flight?: PublicFlight } | { kind: 'stay'; stay?: PublicStay } | null;
+
+const SUB = 'font-label text-[0.62rem] font-semibold uppercase tracking-[0.28em] text-teal';
+
+/** People list shown on each flight and stay: name, position, email. */
+function People({ ids, claimants }: { ids: string[]; claimants: PublicClaimant[] }) {
+  const people = ids.map((id) => claimants.find((c) => c.id === id)).filter(Boolean) as PublicClaimant[];
+  if (people.length === 0) return <p className="mt-3 text-xs text-muted">No attendees assigned yet.</p>;
+  return (
+    <ul className="mt-4 divide-y divide-line/70 rounded-lg border border-line/70 bg-night/30 text-sm">
+      {people.map((p) => (
+        <li key={p.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 px-3 py-2">
+          <span><span className="text-ivory">{p.name}</span> <span className="text-muted">· {p.position}</span></span>
+          <span className="text-xs text-muted">{p.email}</span>
+        </li>))}
+    </ul>
+  );
+}
+
+/** Checkbox list of attendees on this invitation. */
+function PeoplePicker({ claimants, selected, setSelected, label }: {
+  claimants: PublicClaimant[]; selected: Set<string>; setSelected: (s: Set<string>) => void; label: string;
+}) {
+  const all = selected.size === claimants.length;
+  return (
+    <fieldset>
+      <div className="flex items-center justify-between">
+        <legend className="label !mb-0">{label}</legend>
+        <button type="button" className="text-xs text-teal underline" onClick={() => setSelected(new Set(all ? [] : claimants.map((c) => c.id)))}>
+          {all ? 'Clear all' : 'Select all'}</button>
+      </div>
+      <div className="mt-2 grid gap-2 sm:grid-cols-2">
+        {claimants.map((c) => {
+          const on = selected.has(c.id);
+          return (
+            <label key={c.id} className={`flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 text-sm transition-colors ${on ? 'border-teal/60 bg-teal/10' : 'border-line hover:border-ivory/30'}`}>
+              <input type="checkbox" className="mt-1 h-4 w-4 accent-teal" checked={on}
+                onChange={() => { const n = new Set(selected); if (on) n.delete(c.id); else n.add(c.id); setSelected(n); }} />
+              <span className="min-w-0"><span className="block text-ivory">{c.name}</span>
+                <span className="block truncate text-xs text-muted">{c.position} · {c.email}</span></span>
+            </label>);
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
+function EditorField({ id }: { id: string }) {
+  return (
+    <div>
+      <label className="label" htmlFor={id}>Your name <span className="font-normal normal-case tracking-normal text-muted">(shown in the history)</span></label>
+      <input id={id} name="editor" className="input" required minLength={2} maxLength={120} defaultValue={getEditorName()} autoComplete="name" />
+    </div>
+  );
+}
+
+/** Default selection for a new entry: everyone not yet covered, otherwise everyone. */
+function uncovered(claimants: PublicClaimant[], covered: Set<string>) {
+  const rest = claimants.filter((c) => !covered.has(c.id)).map((c) => c.id);
+  return new Set(rest.length ? rest : claimants.map((c) => c.id));
+}
+
+function FlightForm({ inviteId, code, direction, flight, claimants, covered, minDate, onDone, onCancel, errorText }: {
+  inviteId: string; code: string; direction: Direction; flight?: PublicFlight; claimants: PublicClaimant[]; covered: Set<string>;
+  minDate: string; onDone: (msg: string) => void; onCancel: () => void; errorText: (raw: string) => string;
+}) {
+  const [people, setPeople] = useState<Set<string>>(() => (flight ? new Set(flight.people) : uncovered(claimants, covered)));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const arrival = direction === 'arrival';
+  const fid = flight?.id ?? `new-${direction}`;
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    if (people.size === 0) { setError('Choose at least one attendee on this flight.'); return; }
+    const editor = String(f.get('editor')).trim();
+    saveEditorName(editor);
+    setBusy(true); setError('');
+    const { error: err } = await supabase.rpc('save_invitation_flight', {
+      p_id: inviteId, p_code: code, p_flight: flight?.id ?? null, p_editor: editor, p_direction: direction,
+      p_airline: String(f.get('airline')), p_flight_no: String(f.get('flight_no')), p_airport: String(f.get('airport')),
+      p_date: String(f.get('date')), p_time: String(f.get('time')) || null, p_notes: String(f.get('notes')), p_passengers: [...people],
+    });
+    setBusy(false);
+    if (err) { setError(errorText(err.message)); return; }
+    onDone(flight ? 'Flight updated. Thank you!' : `${arrival ? 'Arrival' : 'Departure'} flight saved. Thank you!`);
+  }
+
+  return (
+    <form onSubmit={submit} className="card deco-frame mt-4 space-y-5 !p-6">
+      <p className="eyebrow">{flight ? 'Edit' : 'Add'} {arrival ? 'arrival' : 'departure'} flight</p>
+      <EditorField id={`ed-${fid}`} />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div><label className="label" htmlFor={`al-${fid}`}>Airline</label>
+          <input id={`al-${fid}`} name="airline" className="input" list="airlines" maxLength={80} defaultValue={flight?.airline ?? ''} placeholder="e.g. Philippine Airlines" /></div>
+        <div><label className="label" htmlFor={`no-${fid}`}>Flight number</label>
+          <input id={`no-${fid}`} name="flight_no" className="input uppercase" required maxLength={12} defaultValue={flight?.flight_no ?? ''} placeholder="e.g. PR 2813" /></div>
+        <div className="sm:col-span-2"><label className="label" htmlFor={`ap-${fid}`}>{arrival ? 'Flying from' : 'Flying to'}</label>
+          <input id={`ap-${fid}`} name="airport" className="input" list="airports" maxLength={80} defaultValue={flight?.airport ?? ''} placeholder="e.g. Manila (MNL)" />
+          <p className="mt-1.5 text-xs text-muted">{arrival ? `Landing at ${TRAVEL.airport}.` : `Departing from ${TRAVEL.airport}.`}</p></div>
+        <div><label className="label" htmlFor={`dt-${fid}`}>{arrival ? 'Arrival date' : 'Departure date'}</label>
+          <input id={`dt-${fid}`} name="date" type="date" className="input" required min={minDate} defaultValue={flight?.date ?? ''} /></div>
+        <div><label className="label" htmlFor={`tm-${fid}`}>{arrival ? 'Arrival time' : 'Departure time'} <span className="font-normal normal-case tracking-normal text-muted">(local)</span></label>
+          <input id={`tm-${fid}`} name="time" type="time" className="input" defaultValue={flight?.time ?? ''} /></div>
+        <div className="sm:col-span-2"><label className="label" htmlFor={`nt-${fid}`}>Notes <span className="font-normal normal-case tracking-normal text-muted">(optional)</span></label>
+          <input id={`nt-${fid}`} name="notes" className="input" maxLength={300} defaultValue={flight?.notes ?? ''} placeholder={arrival ? 'e.g. needs airport pickup, bringing extra luggage' : 'e.g. needs a ride to the airport'} /></div>
+      </div>
+      <PeoplePicker claimants={claimants} selected={people} setSelected={setPeople} label="Who is on this flight" />
+      {error && <p className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
+      <div className="flex flex-wrap gap-3">
+        <button className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save flight'}</button>
+        <button type="button" className="btn btn-ghost" onClick={onCancel} disabled={busy}>Cancel</button>
+      </div>
+    </form>
+  );
+}
+
+function StayForm({ inviteId, code, stay, claimants, covered, minDate, onDone, onCancel, errorText }: {
+  inviteId: string; code: string; stay?: PublicStay; claimants: PublicClaimant[]; covered: Set<string>; minDate: string;
+  onDone: (msg: string) => void; onCancel: () => void; errorText: (raw: string) => string;
+}) {
+  const [people, setPeople] = useState<Set<string>>(() => (stay ? new Set(stay.people) : uncovered(claimants, covered)));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const sid = stay?.id ?? 'new-stay';
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    if (people.size === 0) { setError('Choose at least one attendee staying here.'); return; }
+    const editor = String(f.get('editor')).trim();
+    saveEditorName(editor);
+    setBusy(true); setError('');
+    const { error: err } = await supabase.rpc('save_invitation_stay', {
+      p_id: inviteId, p_code: code, p_stay: stay?.id ?? null, p_editor: editor,
+      p_name: String(f.get('name')), p_address: String(f.get('address')), p_map_url: String(f.get('map_url')),
+      p_check_in: String(f.get('check_in')) || null, p_check_out: String(f.get('check_out')) || null,
+      p_notes: String(f.get('notes')), p_guests: [...people],
+    });
+    setBusy(false);
+    if (err) { setError(errorText(err.message)); return; }
+    onDone(stay ? 'Accommodation updated. Thank you!' : 'Accommodation saved. Thank you!');
+  }
+
+  return (
+    <form onSubmit={submit} className="card deco-frame mt-4 space-y-5 !p-6">
+      <p className="eyebrow">{stay ? 'Edit' : 'Add'} accommodation</p>
+      <EditorField id={`ed-${sid}`} />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="sm:col-span-2"><label className="label" htmlFor={`sn-${sid}`}>Hotel or place of stay</label>
+          <input id={`sn-${sid}`} name="name" className="input" required minLength={2} maxLength={160} defaultValue={stay?.name ?? ''} placeholder="e.g. Marco Polo Davao, or a relative's home" /></div>
+        <div className="sm:col-span-2"><label className="label" htmlFor={`sa-${sid}`}>Address</label>
+          <input id={`sa-${sid}`} name="address" className="input" required minLength={3} maxLength={300} defaultValue={stay?.address ?? ''} placeholder="Street, barangay, city" /></div>
+        <div className="sm:col-span-2"><label className="label" htmlFor={`sm-${sid}`}>Location pin <span className="font-normal normal-case tracking-normal text-muted">(optional Google Maps link)</span></label>
+          <input id={`sm-${sid}`} name="map_url" type="url" className="input" maxLength={500} defaultValue={stay?.map_url ?? ''} placeholder="https://maps.app.goo.gl/…" />
+          <p className="mt-1.5 text-xs text-muted">In Google Maps, tap the place, then Share, and paste the link here.</p></div>
+        <div><label className="label" htmlFor={`ci-${sid}`}>Check-in</label>
+          <input id={`ci-${sid}`} name="check_in" type="date" className="input" min={minDate} defaultValue={stay?.check_in ?? ''} /></div>
+        <div><label className="label" htmlFor={`co-${sid}`}>Check-out</label>
+          <input id={`co-${sid}`} name="check_out" type="date" className="input" min={minDate} defaultValue={stay?.check_out ?? ''} /></div>
+        <div className="sm:col-span-2"><label className="label" htmlFor={`sx-${sid}`}>Notes <span className="font-normal normal-case tracking-normal text-muted">(optional)</span></label>
+          <input id={`sx-${sid}`} name="notes" className="input" maxLength={300} defaultValue={stay?.notes ?? ''} placeholder="e.g. room under the name of…" /></div>
+      </div>
+      <PeoplePicker claimants={claimants} selected={people} setSelected={setPeople} label="Who is staying here" />
+      {error && <p className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
+      <div className="flex flex-wrap gap-3">
+        <button className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save accommodation'}</button>
+        <button type="button" className="btn btn-ghost" onClick={onCancel} disabled={busy}>Cancel</button>
+      </div>
+    </form>
+  );
+}
+
+function Updated({ by, at }: { by: string | null; at: string }) {
+  return by ? <p className="mt-3 text-xs text-muted">Updated by <span className="text-ivory/80">{by}</span> · {fmtStamp(at)}</p> : null;
+}
+
+function FlightCard({ f, claimants, onEdit, onRemove, open }: { f: PublicFlight; claimants: PublicClaimant[]; onEdit: () => void; onRemove: () => void; open: boolean }) {
+  const arrival = f.direction === 'arrival';
+  return (
+    <article className="card !p-5 sm:!p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className={SUB}>{arrival ? 'Arrival' : 'Departure'}{f.airline ? ` · ${f.airline}` : ''}</p>
+          <h4 className="mt-2 font-display text-2xl font-light tracking-[0.12em] text-ivory">{f.flight_no}</h4>
+          <p className="mt-1 text-sm text-ivory/80">{arrival ? `${f.airport || 'Origin not set'} → Davao (DVO)` : `Davao (DVO) → ${f.airport || 'Destination not set'}`}</p>
+        </div>
+        <div className="text-right">
+          <p className="font-display text-base text-ivory">{fmtDay(f.date)}</p>
+          <p className="text-sm text-muted">{f.time ? fmtClock(f.time) : 'Time not set'}</p>
+        </div>
+      </div>
+      {f.notes && <p className="mt-3 text-sm italic text-ivory/70">“{f.notes}”</p>}
+      <People ids={f.people} claimants={claimants} />
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <Updated by={f.updated_by} at={f.updated_at} />
+        {open && (
+          <div className="flex gap-2">
+            <a href={trackUrl(f.flight_no)} target="_blank" rel="noopener noreferrer" className="btn btn-ghost !px-3 !py-1.5">Track</a>
+            <button className="btn btn-ghost !px-3 !py-1.5" onClick={onEdit}>Edit</button>
+            <button className="btn btn-danger !px-3 !py-1.5" onClick={onRemove}>Remove</button>
+          </div>)}
+      </div>
+    </article>
+  );
+}
+
+function StayCard({ s, claimants, onEdit, onRemove, open }: { s: PublicStay; claimants: PublicClaimant[]; onEdit: () => void; onRemove: () => void; open: boolean }) {
+  const n = nights(s.check_in, s.check_out);
+  return (
+    <article className="card !p-5 sm:!p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className={SUB}>Accommodation</p>
+          <h4 className="mt-2 font-display text-xl text-ivory">{s.name}</h4>
+          <p className="mt-1 text-sm text-ivory/75">{s.address}</p>
+          <a href={s.map_url || mapsSearch(`${s.name}, ${s.address}`)} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-xs text-teal underline">
+            {s.map_url ? 'Open location pin' : 'Find on Google Maps'}</a>
+        </div>
+        <div className="text-right text-sm">
+          {s.check_in || s.check_out ? (<>
+            <p className="text-ivory">{s.check_in ? fmtDay(s.check_in) : '—'} → {s.check_out ? fmtDay(s.check_out) : '—'}</p>
+            {n !== null && <p className="text-muted">{n} night{n === 1 ? '' : 's'}</p>}
+          </>) : <p className="text-muted">Dates not set</p>}
+        </div>
+      </div>
+      {s.notes && <p className="mt-3 text-sm italic text-ivory/70">“{s.notes}”</p>}
+      <People ids={s.people} claimants={claimants} />
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <Updated by={s.updated_by} at={s.updated_at} />
+        {open && (
+          <div className="flex gap-2">
+            <button className="btn btn-ghost !px-3 !py-1.5" onClick={onEdit}>Edit</button>
+            <button className="btn btn-danger !px-3 !py-1.5" onClick={onRemove}>Remove</button>
+          </div>)}
+      </div>
+    </article>
+  );
+}
+
+function Section({ title, hint, children, addLabel, onAdd, canAdd }: {
+  title: string; hint: string; children: ReactNode; addLabel: string; onAdd: () => void; canAdd: boolean;
+}) {
+  return (
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div><h3 className="text-lg font-light uppercase tracking-[0.18em] text-ivory">{title}</h3><p className="mt-1 text-sm text-muted">{hint}</p></div>
+        {canAdd && <button className="btn btn-ghost !py-2" onClick={onAdd}>+ {addLabel}</button>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Coverage({ label, covered, total }: { label: string; covered: number; total: number }) {
+  const done = total > 0 && covered >= total;
+  return (
+    <div className={`rounded-xl border px-4 py-3 text-center ${done ? 'border-teal/50 bg-teal/10' : 'border-line'}`}>
+      <p className={SUB}>{label}</p>
+      <p className="mt-1 font-display text-xl font-light text-ivory">{Math.min(covered, total)} <span className="text-sm text-muted">of {total}</span></p>
+    </div>
+  );
+}
+
+/** Travel and accommodation for invitations from outside Davao Region. */
+export default function Travel({ inv, inviteId, code, onChanged, errorText }: {
+  inv: PublicInvitation; inviteId: string; code: string; onChanged: () => void; errorText: (raw: string) => string;
+}) {
+  const [editing, setEditing] = useState<Editing>(null);
+  const [notice, setNotice] = useState('');
+  const open = inv.status === 'active';
+  const claimants = inv.claimants;
+  const arrivals = inv.flights.filter((f) => f.direction === 'arrival');
+  const departures = inv.flights.filter((f) => f.direction === 'departure');
+  const cover = useMemo(() => ({
+    arrival: new Set(arrivals.flatMap((f) => f.people)),
+    departure: new Set(departures.flatMap((f) => f.people)),
+    stay: new Set(inv.stays.flatMap((s) => s.people)),
+  }), [arrivals, departures, inv.stays]);
+  const minDate = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+
+  function done(msg: string) { setEditing(null); setNotice(msg); onChanged(); }
+
+  async function remove(kind: 'flight' | 'stay', id: string, label: string) {
+    const editor = window.prompt(`Remove ${label}? Enter your name for the history:`, getEditorName());
+    if (!editor || editor.trim().length < 2) return;
+    saveEditorName(editor);
+    const { error } = kind === 'flight'
+      ? await supabase.rpc('delete_invitation_flight', { p_id: inviteId, p_code: code, p_flight: id, p_editor: editor.trim() })
+      : await supabase.rpc('delete_invitation_stay', { p_id: inviteId, p_code: code, p_stay: id, p_editor: editor.trim() });
+    if (error) { setNotice(errorText(error.message)); return; }
+    done(`${label} removed.`);
+  }
+
+  const shared = { inviteId, code, claimants, minDate, errorText, onDone: done, onCancel: () => setEditing(null) };
+  const canAdd = open && claimants.length > 0;
+
+  return (
+    <div id="travel" className="card deco-frame scroll-mt-24 space-y-10 !p-6 sm:!p-10">
+      <datalist id="airlines">{TRAVEL.airlines.map((a) => <option key={a} value={a} />)}</datalist>
+      <datalist id="airports">{TRAVEL.airports.map((a) => <option key={a} value={a} />)}</datalist>
+
+      <div className="text-center">
+        <p className="eyebrow">Travel &amp; stay</p>
+        <h2 className="mt-4 text-2xl font-extralight uppercase tracking-[0.18em] text-ivory sm:text-3xl">Your journey to Davao</h2>
+        <p className="mx-auto mt-5 max-w-xl font-serif text-xl italic leading-snug text-ivory/85">{TRAVEL.welcome}</p>
+        <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-muted">
+          Add your flights and where you will stay. One entry can cover everyone on the same flight or at the same hotel; add more if your group is split.
+          Anyone with this link can update these details at any time.
+        </p>
+      </div>
+
+      {claimants.length === 0 ? (
+        <p className="text-center text-sm text-muted">Claim your slots first. Flights and accommodation can then be added here for each attendee.</p>
+      ) : (
+        <div className="grid grid-cols-3 gap-3">
+          <Coverage label="Arrivals" covered={cover.arrival.size} total={claimants.length} />
+          <Coverage label="Departures" covered={cover.departure.size} total={claimants.length} />
+          <Coverage label="Stay" covered={cover.stay.size} total={claimants.length} />
+        </div>
+      )}
+      {notice && <p className="rounded-lg border border-teal/40 bg-teal/10 px-4 py-3 text-sm text-ivory" role="status">{notice}</p>}
+
+      {(['arrival', 'departure'] as Direction[]).map((dir) => {
+        const list = dir === 'arrival' ? arrivals : departures;
+        const adding = editing?.kind === 'flight' && editing.direction === dir && !editing.flight;
+        return (
+          <Section key={dir} title={dir === 'arrival' ? 'Arrival flights' : 'Departure flights'}
+            hint={dir === 'arrival' ? `Flights landing at ${TRAVEL.airport}.` : 'Flights leaving Davao after the event.'}
+            addLabel={dir === 'arrival' ? 'Add arrival flight' : 'Add departure flight'} canAdd={canAdd && !adding}
+            onAdd={() => { setNotice(''); setEditing({ kind: 'flight', direction: dir }); }}>
+            {list.length === 0 && !adding && <p className="text-sm italic text-muted">No {dir} flights yet.</p>}
+            {list.map((f) => editing?.kind === 'flight' && editing.flight?.id === f.id
+              ? <FlightForm key={f.id} {...shared} direction={dir} flight={f} covered={cover[dir]} />
+              : <FlightCard key={f.id} f={f} claimants={claimants} open={open}
+                  onEdit={() => { setNotice(''); setEditing({ kind: 'flight', direction: dir, flight: f }); }}
+                  onRemove={() => remove('flight', f.id, `${dir === 'arrival' ? 'Arrival' : 'Departure'} ${f.flight_no}`)} />)}
+            {adding && <FlightForm {...shared} direction={dir} covered={cover[dir]} />}
+          </Section>);
+      })}
+
+      <Section title="Accommodation" hint="Where your group will stay in Davao." addLabel="Add accommodation"
+        canAdd={canAdd && !(editing?.kind === 'stay' && !editing.stay)} onAdd={() => { setNotice(''); setEditing({ kind: 'stay' }); }}>
+        {inv.stays.length === 0 && !(editing?.kind === 'stay' && !editing.stay) && <p className="text-sm italic text-muted">No accommodation added yet.</p>}
+        {inv.stays.map((s) => editing?.kind === 'stay' && editing.stay?.id === s.id
+          ? <StayForm key={s.id} {...shared} stay={s} covered={cover.stay} />
+          : <StayCard key={s.id} s={s} claimants={claimants} open={open}
+              onEdit={() => { setNotice(''); setEditing({ kind: 'stay', stay: s }); }}
+              onRemove={() => remove('stay', s.id, s.name)} />)}
+        {editing?.kind === 'stay' && !editing.stay && <StayForm {...shared} covered={cover.stay} />}
+      </Section>
+
+      {TRAVEL.contact && <p className="border-t border-line pt-6 text-center text-sm text-muted">Need help with your trip? {TRAVEL.contact}</p>}
+    </div>
+  );
+}
+
+/** Per-attendee travel status for the claimants list. */
+export function travelStatus(inv: PublicInvitation, id: string) {
+  const has = (list: { people: string[] }[]) => list.some((x) => x.people.includes(id));
+  return {
+    arrival: has(inv.flights.filter((f) => f.direction === 'arrival')),
+    departure: has(inv.flights.filter((f) => f.direction === 'departure')),
+    stay: has(inv.stays),
+  };
+}

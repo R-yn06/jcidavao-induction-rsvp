@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { AdminHistory } from '../../components/ClaimHistory';
+import type { AdminFlight, AdminStay } from '../../lib/adminTravel';
+import { isTravelling, regionLabel } from '../../lib/regions';
+import { fmtClock, fmtDay, trackUrl } from '../../lib/travel';
 import { approveReservation, sendInvitationEmail } from '../../lib/api';
 import { categoryLabel, inviteLink } from '../../lib/categories';
 import { fmtStamp } from '../../lib/format';
@@ -14,10 +17,13 @@ export default function InvitationDetail() {
   const [inv, setInv] = useState<Invitation | null>(null);
   const [claims, setClaims] = useState<Reservation[]>([]);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [chapterName, setChapterName] = useState<string | null>(null);
+  const [travel, setTravel] = useState<{ flights: (AdminFlight & { pax: string[] })[]; stays: (AdminStay & { pax: string[] })[] }>({ flights: [], stays: [] });
   const [missing, setMissing] = useState(false);
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState('');
+  const location = useLocation();
+  const [msg, setMsg] = useState<string>((location.state as { msg?: string } | null)?.msg ?? '');
 
   const load = useCallback(async () => {
     const [{ data: i }, { data: r }, { data: h }] = await Promise.all([
@@ -25,7 +31,22 @@ export default function InvitationDetail() {
       supabase.from('reservations').select('*').eq('invitation_id', id!).order('created_at'),
       supabase.from('reservation_history').select('*').eq('invitation_id', id!).order('created_at', { ascending: false }),
     ]);
-    if (!i) setMissing(true); else { setInv(i as Invitation); setClaims((r ?? []) as Reservation[]); setHistory((h ?? []) as HistoryEntry[]); }
+    if (!i) { setMissing(true); return; }
+    const invRow = i as Invitation, claimRows = (r ?? []) as Reservation[];
+    setInv(invRow); setClaims(claimRows); setHistory((h ?? []) as HistoryEntry[]);
+    const active = new Map(claimRows.filter((c) => c.status === 'pending' || c.status === 'approved').map((c) => [c.id, c.name]));
+    const [{ data: ch }, { data: fl }, { data: st }] = await Promise.all([
+      invRow.chapter_id ? supabase.from('chapters').select('name').eq('id', invRow.chapter_id).maybeSingle() : Promise.resolve({ data: null }),
+      supabase.from('travel_flights').select('*, travel_flight_passengers(reservation_id)').eq('invitation_id', id!).order('flight_date'),
+      supabase.from('travel_stays').select('*, travel_stay_guests(reservation_id)').eq('invitation_id', id!),
+    ]);
+    setChapterName((ch as { name: string } | null)?.name ?? null);
+    const names = (rows: { reservation_id: string }[] | null) => (rows ?? []).map((x) => active.get(x.reservation_id)).filter(Boolean) as string[];
+    type Pax = { reservation_id: string }[];
+    setTravel({
+      flights: ((fl ?? []) as (AdminFlight & { travel_flight_passengers: Pax })[]).map((f) => ({ ...f, pax: names(f.travel_flight_passengers) })),
+      stays: ((st ?? []) as (AdminStay & { travel_stay_guests: Pax })[]).map((x) => ({ ...x, pax: names(x.travel_stay_guests) })),
+    });
   }, [id]);
   useEffect(() => { void load(); }, [load]);
 
@@ -59,7 +80,7 @@ export default function InvitationDetail() {
     <div className="space-y-6">
       <Link to="/admin/invitations" className="text-sm text-jci underline">← All invitations</Link>
 
-      {editing ? <InvitationForm inv={inv} onCancel={() => setEditing(false)} onSaved={() => { setEditing(false); setMsg('Saved.'); void load(); }} /> : (
+      {editing ? <InvitationForm inv={inv} onCancel={() => setEditing(false)} onSaved={(_id, m) => { setEditing(false); setMsg(m); void load(); }} /> : (
         <div className="card space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div><p className="eyebrow">{categoryLabel(inv.category)}</p><h1 className="mt-1 text-2xl">{inv.group_name}</h1></div>
@@ -67,6 +88,9 @@ export default function InvitationDetail() {
           </div>
           <dl className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
             <div><dt className="text-xs text-muted">Slots claimed</dt><dd className="text-xl font-bold">{active.length} / {inv.slots}</dd></div>
+            <div><dt className="text-xs text-muted">Chapter</dt><dd className="font-semibold">{chapterName || '—'}</dd></div>
+            <div><dt className="text-xs text-muted">Region</dt><dd className="font-semibold">{regionLabel(inv.region)}
+              <span className={`ml-1 text-xs font-normal ${isTravelling(inv.region) ? 'text-jci' : 'text-muted'}`}>{isTravelling(inv.region) ? '(asks for travel)' : '(local)'}</span></dd></div>
             <div><dt className="text-xs text-muted">Contact person</dt><dd className="font-semibold">{inv.contact_name || '—'}</dd></div>
             <div><dt className="text-xs text-muted">Contact email</dt><dd className="break-all font-semibold">{inv.contact_email || '—'}</dd></div>
             <div><dt className="text-xs text-muted">Link emailed</dt><dd>{inv.emailed_at ? fmtStamp(inv.emailed_at) : 'Not yet'}</dd></div>
@@ -115,6 +139,30 @@ export default function InvitationDetail() {
           </table>
         </div>
       </section>
+
+      {isTravelling(inv.region) && (
+        <section className="card space-y-4">
+          <div className="flex items-center justify-between"><h2 className="text-lg">Travel</h2><Link to="/admin/travel" className="text-sm text-jci underline">Travel board</Link></div>
+          {travel.flights.length === 0 && travel.stays.length === 0 && <p className="text-sm text-muted">No flights or accommodation added yet.</p>}
+          {travel.flights.length > 0 && (
+            <ul className="divide-y divide-line text-sm">
+              {travel.flights.map((f) => (
+                <li key={f.id} className="flex flex-wrap justify-between gap-2 py-2">
+                  <span><span className="badge mr-2 bg-mist text-muted">{f.direction === 'arrival' ? 'Arrival' : 'Departure'}</span>
+                    <a href={trackUrl(f.flight_no)} target="_blank" rel="noopener noreferrer" className="font-semibold text-jci underline">{f.flight_no}</a>
+                    {f.airline ? ` · ${f.airline}` : ''}{f.airport ? ` · ${f.direction === 'arrival' ? 'from' : 'to'} ${f.airport}` : ''}</span>
+                  <span className="text-muted">{fmtDay(f.flight_date)}{f.flight_time ? ` · ${fmtClock(f.flight_time)}` : ''} · {f.pax.join(', ') || 'no one assigned'}</span>
+                </li>))}
+            </ul>)}
+          {travel.stays.length > 0 && (
+            <ul className="divide-y divide-line text-sm">
+              {travel.stays.map((s) => (
+                <li key={s.id} className="flex flex-wrap justify-between gap-2 py-2">
+                  <span><span className="badge mr-2 bg-mist text-muted">Stay</span><span className="font-semibold">{s.name}</span> · {s.address}</span>
+                  <span className="text-muted">{s.check_in ? fmtDay(s.check_in) : '—'} → {s.check_out ? fmtDay(s.check_out) : '—'} · {s.pax.join(', ') || 'no one assigned'}</span>
+                </li>))}
+            </ul>)}
+        </section>)}
 
       <section className="card">
         <h2 className="mb-3 text-lg">History</h2>

@@ -61,12 +61,14 @@ export default function AdminLayout() {
     <>
       <header className="border-b border-white/10 bg-navy">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-3">
-          <div className="flex items-center gap-6">
+          <div className="flex flex-wrap items-center gap-6">
             <Logo height={34} />
-            <nav className="flex gap-1" aria-label="Admin">
+            <nav className="flex flex-wrap gap-1" aria-label="Admin">
               <NavLink to="/admin" end className={tab}>Dashboard</NavLink>
               <NavLink to="/admin/invitations" className={tab}>Invitations</NavLink>
               <NavLink to="/admin/reservations" className={tab}>Reservations</NavLink>
+              <NavLink to="/admin/chapters" className={tab}>Chapters</NavLink>
+              <NavLink to="/admin/travel" className={tab}>Travel</NavLink>
               <NavLink to="/admin/checkin" className={tab}>Check-in</NavLink>
             </nav>
           </div>

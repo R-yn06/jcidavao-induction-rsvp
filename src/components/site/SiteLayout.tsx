@@ -43,6 +43,7 @@ function Header() {
           </nav>
         )}
         <div className="flex items-center gap-3">
+          {pathname !== '/my-rsvp' && <Link to="/my-rsvp" className="nav-link hidden sm:inline">My RSVP</Link>}
           {!onRsvp && <Link to={RSVP_PATH} className="btn btn-primary !px-5 !py-2 text-xs sm:text-sm">RSVP</Link>}
           {FULL_SITE && (
             <button className="flex h-10 w-10 items-center justify-center rounded-full border border-ivory/30 text-ivory lg:hidden"
@@ -57,7 +58,7 @@ function Header() {
       {FULL_SITE && open && (
         <nav id="mobile-menu" aria-label="Mobile" className="h-[calc(100dvh-64px)] overflow-y-auto border-t border-ivory/10 bg-night/95 px-6 pb-10 pt-8 lg:hidden">
           <ul className="space-y-1 text-center">
-            {[...NAV, { to: RSVP_PATH, label: 'RSVP', end: true }].map((n) => (
+            {[...NAV, { to: RSVP_PATH, label: 'RSVP', end: true }, { to: '/my-rsvp', label: 'My RSVP', end: true }].map((n) => (
               <li key={n.to + n.label}>
                 <NavLink to={n.to} end={n.end} className={({ isActive }) => `block py-3 font-display text-xl font-light uppercase tracking-[0.22em] ${isActive ? 'text-teal' : 'text-ivory/85'}`}>{n.label}</NavLink>
               </li>))}
@@ -96,6 +97,7 @@ function Footer() {
               {c.facebook && <li><a className="hover:text-teal" href={c.facebook} target="_blank" rel="noopener noreferrer">Facebook</a></li>}
               {c.instagram && <li><a className="hover:text-teal" href={c.instagram} target="_blank" rel="noopener noreferrer">Instagram</a></li>}
               {!c.email && !c.facebook && !c.instagram && <li>Reach us through your Local Organization or contact person.</li>}
+              <li><Link to="/my-rsvp" className="hover:text-teal">My RSVP: view or edit your RSVP</Link></li>
               <li className="pt-2"><Link to="/admin" className="text-xs text-muted hover:text-teal">Organizer sign in</Link></li>
             </ul>
           </div>

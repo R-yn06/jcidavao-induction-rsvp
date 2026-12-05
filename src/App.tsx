@@ -2,18 +2,21 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import SiteLayout from './components/site/SiteLayout';
 import { FULL_SITE } from './config';
 import AdminLayout from './pages/admin/AdminLayout';
+import Chapters from './pages/admin/Chapters';
 import CheckIn from './pages/admin/CheckIn';
 import Dashboard from './pages/admin/Dashboard';
 import InvitationDetail from './pages/admin/InvitationDetail';
 import Invitations from './pages/admin/Invitations';
 import ReservationDetail from './pages/admin/ReservationDetail';
 import Reservations from './pages/admin/Reservations';
+import TravelBoard from './pages/admin/Travel';
 import Invite from './pages/Invite';
 import Board from './pages/site/Board';
 import EventDetails from './pages/site/EventDetails';
 import Home from './pages/site/Home';
 import Program from './pages/site/Program';
 import Quill from './pages/site/Quill';
+import MyRsvp from './pages/site/MyRsvp';
 import Rsvp from './pages/site/Rsvp';
 
 export default function App() {
@@ -37,6 +40,7 @@ export default function App() {
           </>
         )}
         <Route path="/invite" element={<Invite />} />
+        <Route path="/my-rsvp" element={<MyRsvp />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
       <Route path="/admin" element={<AdminLayout />}>
@@ -45,6 +49,8 @@ export default function App() {
         <Route path="reservations/:id" element={<ReservationDetail />} />
         <Route path="invitations" element={<Invitations />} />
         <Route path="invitations/:id" element={<InvitationDetail />} />
+        <Route path="chapters" element={<Chapters />} />
+        <Route path="travel" element={<TravelBoard />} />
         <Route path="checkin" element={<CheckIn />} />
       </Route>
     </Routes>

@@ -16,7 +16,7 @@ The dashboard shows reserved, left, pending, approved and checked-in counts. You
 ## Setup
 
 ### 1. Supabase
-1. Create a project. In the SQL editor run the files in `supabase/migrations/` in order (`0001` to `0005`), or push them with `supabase db push --db-url "$DB_URL"`.
+1. Create a project. In the SQL editor run the files in `supabase/migrations/` in order (`0001` to `0009`), or push them with `supabase db push --db-url "$DB_URL"`.
 2. Authentication > Users > **Add user** (email + password, tick auto-confirm). Copy the user's UUID.
 3. Make them an admin:
    ```sql
@@ -54,6 +54,20 @@ Website copy (program, board names and photos, The Quill articles, FAQs, dress c
 - Each attendee claims one slot (full name, position, chapter, mobile, email, optional Messenger link).
 - Anyone with the link sees who claimed (name and email only), and can **edit** or **cancel** any slot. They must give their name, which is logged in the history ("Edited by: ...").
 - Changing a slot's name or email counts as a new person: the old QR ticket stops working and the claim returns to pending for approval. Checked-in slots cannot be changed.
+
+## Public RSVP and My RSVP
+- The public RSVP asks for a **6-digit email code** first (sent by `/api/email-code` through Gmail; 10-minute expiry, 5 tries, rate limited per email and IP). Then it asks the same details as invitation links: name, position, chapter, region, mobile, Messenger.
+- Each public RSVP gets a private one-person page with the same edit, cancel, travel and history tools as invitation links.
+- **My RSVP** (`/my-rsvp`): anyone verifies their email and sees every RSVP made with it (public or invitation), with a button to open and edit it. Sessions last 30 days on that device; only a hash of the session token is stored.
+- On approval, a chapter that is not yet in the tracker is added (with the RSVP's region) and linked.
+
+## Chapters and travel
+- **Admin > Chapters** is the chapters tracker. Add chapters one at a time or paste a list, each with its region. It shows invitations, attendees and travel progress per chapter, grouped by region.
+- When creating an invitation, type or pick the **JCI Chapter**. Existing chapters are suggested; a new name is added to the tracker automatically. Names are tidied and de-duplicated ("cebu", "JCI  Cebu" and "JCI Cebu" are one chapter). Changing the region or renaming a chapter updates everything linked to it.
+- Each invitation has a **chapter** and a **region**. When a chapter is set, it is locked on the claim link: attendees cannot change it, and the database enforces this. Invitations without a chapter (e.g. National Board) let attendees pick from the tracked chapters, or choose "Other" to type one.
+- Invitations outside Davao Region (Region XI) also show **Travel & stay** on the same link: arrival flights, departure flights and accommodation. One entry can cover several attendees; add more if the group is split. Anyone with the link can edit them at any time, and every change is logged with the editor's name.
+- **Admin > Travel** is the hospitality board: arrivals and departures by day (with a live tracking link and a "welcomed" checkbox), accommodation, and attendees still missing details, with a button to copy their invitation link.
+- Airport, airline/airport suggestions and the hospitality contact line are in `TRAVEL` in `src/content/site.ts`.
 
 ## Security notes
 - Browsers can only read or write through RLS and `security definer` functions. Anonymous visitors can only read public event info and submit an RSVP; the RSVP function validates input and checks capacity under a row lock.

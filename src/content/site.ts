@@ -27,6 +27,21 @@ export const SITE = {
   },
 };
 
+/** Hospitality details shown to travelling chapters on their invitation link. */
+export const TRAVEL = {
+  airport: 'Francisco Bangoy International Airport (DVO)',
+  welcome: 'Welcome to Davao. We look forward to hosting you.',
+  // Shown at the bottom of the travel section, e.g. 'Message our hospitality team at 0917 000 0000.' Hidden when empty.
+  contact: '',
+  airlines: ['Philippine Airlines', 'PAL Express', 'Cebu Pacific', 'Cebgo', 'AirAsia Philippines', 'Sunlight Air'],
+  airports: [
+    'Manila (MNL)', 'Clark (CRK)', 'Cebu (CEB)', 'Iloilo (ILO)', 'Bacolod (BCD)', 'Cagayan de Oro (CGY)', 'Zamboanga (ZAM)',
+    'General Santos (GES)', 'Puerto Princesa (PPS)', 'Tacloban (TAC)', 'Bohol-Panglao (TAG)', 'Dumaguete (DGT)', 'Kalibo (KLO)',
+    'Caticlan (MPH)', 'Legazpi / Bicol (DRP)', 'Laoag (LAO)', 'Butuan (BXU)', 'Siargao (IAO)', 'Cotabato (CBO)',
+    'Singapore (SIN)', 'Hong Kong (HKG)', 'Kuala Lumpur (KUL)', 'Seoul Incheon (ICN)', 'Tokyo Narita (NRT)',
+  ],
+};
+
 /** Official JCI statements. */
 export const JCI = {
   mission: 'To provide development opportunities that empower young people to create positive change.',

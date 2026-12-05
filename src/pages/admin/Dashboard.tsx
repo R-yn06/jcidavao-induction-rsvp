@@ -30,7 +30,7 @@ export default function Dashboard() {
       supabase.from('reservations').select('status, invitation_id'),
       supabase.from('tickets').select('checked_in_at').eq('status', 'valid'),
       supabase.rpc('capacity_used'),
-      supabase.from('invitations').select('id, slots').eq('status', 'active'),
+      supabase.from('invitations').select('id, slots').eq('status', 'active').eq('is_public', false),
     ]);
     setS((cur) => cur ?? (ev as EventSettings | null));
     const st: Stats = { used: (used as number | null) ?? 0, invHeld: 0, invSlots: 0, invClaimed: 0, pending: 0, approved: 0, declined: 0, cancelled: 0, requests: res?.length ?? 0, tickets: tix?.length ?? 0, checkedIn: (tix ?? []).filter((t) => t.checked_in_at).length };

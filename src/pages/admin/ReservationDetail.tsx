@@ -48,7 +48,7 @@ function TicketCard({ t, reload }: { t: Ticket; reload: () => void }) {
 
 export default function ReservationDetail() {
   const { id } = useParams();
-  const [r, setR] = useState<(Reservation & { invitations: { group_name: string } | null }) | null>(null);
+  const [r, setR] = useState<(Reservation & { invitations: { group_name: string; is_public?: boolean } | null }) | null>(null);
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [missing, setMissing] = useState(false);
@@ -57,12 +57,12 @@ export default function ReservationDetail() {
 
   const load = useCallback(async () => {
     const [{ data: res }, { data: tix }, { data: hist }] = await Promise.all([
-      supabase.from('reservations').select('*, invitations(group_name)').eq('id', id!).maybeSingle(),
+      supabase.from('reservations').select('*, invitations(group_name, is_public)').eq('id', id!).maybeSingle(),
       supabase.from('tickets').select('*').eq('reservation_id', id!).order('ticket_no'),
       supabase.from('reservation_history').select('*').eq('reservation_id', id!).order('created_at', { ascending: false }),
     ]);
     setHistory((hist ?? []) as HistoryEntry[]);
-    if (!res) setMissing(true); else { setR(res as Reservation & { invitations: { group_name: string } | null }); setTickets((tix ?? []) as Ticket[]); }
+    if (!res) setMissing(true); else { setR(res as Reservation & { invitations: { group_name: string; is_public?: boolean } | null }); setTickets((tix ?? []) as Ticket[]); }
   }, [id]);
   useEffect(() => { void load(); }, [load]);
 
@@ -98,7 +98,8 @@ export default function ReservationDetail() {
           <div><dt className="text-xs text-muted">Position</dt><dd className="font-semibold">{r.position}</dd></div>
           {r.mobile && <div><dt className="text-xs text-muted">Mobile</dt><dd className="font-semibold"><a className="underline" href={`tel:${r.mobile.replace(/[^0-9+]/g, '')}`}>{r.mobile}</a></dd></div>}
           {r.messenger && <div><dt className="text-xs text-muted">Messenger</dt><dd className="break-all"><a className="text-jci underline" href={r.messenger} target="_blank" rel="noopener noreferrer">{r.messenger}</a></dd></div>}
-          <div><dt className="text-xs text-muted">Source</dt><dd>{r.invitation_id ? <><Link className="text-jci underline" to={`/admin/invitations/${r.invitation_id}`}>{r.invitations?.group_name}</Link> · {categoryLabel(r.category)}</> : 'Public RSVP'}</dd></div>
+          <div><dt className="text-xs text-muted">Source</dt><dd>{r.invitation_id && !r.invitations?.is_public ? <><Link className="text-jci underline" to={`/admin/invitations/${r.invitation_id}`}>{r.invitations?.group_name}</Link> · {categoryLabel(r.category)}</>
+            : <>Public RSVP{r.invitation_id && <> · <Link className="text-jci underline" to={`/admin/invitations/${r.invitation_id}`}>travel &amp; history</Link></>}</>}</dd></div>
           <div><dt className="text-xs text-muted">Submitted</dt><dd>{fmtStamp(r.created_at)}</dd></div>
           {r.reviewed_at && <div><dt className="text-xs text-muted">Reviewed</dt><dd>{fmtStamp(r.reviewed_at)}</dd></div>}
           {r.status === 'approved' && <div><dt className="text-xs text-muted">Ticket email</dt>

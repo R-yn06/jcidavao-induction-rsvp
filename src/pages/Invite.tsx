@@ -1,9 +1,13 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import ChapterSelect, { LockedChapter } from '../components/ChapterSelect';
 import ClaimEditor from '../components/ClaimEditor';
+import Travel, { travelStatus } from '../components/invite/Travel';
 import { PublicHistory } from '../components/ClaimHistory';
 import { CallMarks, Ornament } from '../components/site/ui';
 import { categoryLabel } from '../lib/categories';
 import { fmtDate, fmtStamp, fmtTime } from '../lib/format';
+import { RSVP_PATH } from '../config';
+import { regionName } from '../lib/regions';
 import { configured, supabase } from '../lib/supabase';
 import type { PublicInvitation } from '../lib/types';
 
@@ -27,6 +31,17 @@ const ERRORS: Record<string, string> = {
   already_checked_in: 'This attendee has already checked in, so the slot can no longer be changed. Please contact JCI Davao.',
   claim_closed: 'This slot was already cancelled or declined.',
   claim_not_found: 'This slot could not be found. Refresh the page and try again.',
+  invalid_flight_no: 'Please enter a flight number like PR 2813 or 5J 595.',
+  invalid_date: 'Please check the date.',
+  invalid_stay_dates: 'Check-out must be on or after check-in.',
+  invalid_stay_name: 'Please enter the hotel or place of stay.',
+  invalid_address: 'Please enter the address.',
+  invalid_map_url: 'The location pin should be a link starting with https://.',
+  invalid_passengers: 'One of the selected attendees is no longer on this invitation. Refresh and try again.',
+  invalid_guests: 'One of the selected attendees is no longer on this invitation. Refresh and try again.',
+  no_people: 'Choose at least one attendee.',
+  flight_not_found: 'This flight was already removed. Refresh the page.',
+  stay_not_found: 'This accommodation was already removed. Refresh the page.',
 };
 const errorText = (raw: string) => Object.entries(ERRORS).find(([k]) => raw.includes(k))?.[1] ?? 'Something went wrong. Please try again.';
 
@@ -47,9 +62,15 @@ export default function Invite() {
     if (!data) { setState('invalid'); return; }
     const d = data as Partial<PublicInvitation>;
     // Tolerate an older database (before 0005): no history and no claim ids.
-    setInv({ ...d, claimants: d.claimants ?? [], history: d.history ?? [] } as PublicInvitation); setState('ready');
+    setInv({ ...d, claimants: d.claimants ?? [], history: d.history ?? [], chapters: d.chapters ?? [], flights: d.flights ?? [], stays: d.stays ?? [], travel: d.travel ?? false } as PublicInvitation); setState('ready');
   }, [id, code]);
   useEffect(() => { void load(); }, [load]);
+  // Links from My RSVP can jump straight to the travel section (?section=travel).
+  useEffect(() => {
+    if (state !== 'ready' || new URLSearchParams(window.location.search).get('section') !== 'travel') return;
+    const t = setTimeout(() => document.getElementById('travel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
+    return () => clearTimeout(t);
+  }, [state]);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -60,8 +81,8 @@ export default function Invite() {
     const email = String(f.get('email'));
     const { data, error: err } = await supabase.rpc('claim_invitation', {
       p_id: id, p_code: code, p_name: String(f.get('name')), p_position: String(f.get('position')),
-      p_chapter: String(f.get('chapter')), p_mobile: String(f.get('mobile')), p_email: email,
-      p_messenger: String(f.get('messenger') ?? ''),
+      p_chapter: String(f.get('chapter') ?? ''), p_chapter_id: String(f.get('chapter_id') ?? '') || null,
+      p_mobile: String(f.get('mobile')), p_email: email, p_messenger: String(f.get('messenger') ?? ''),
     });
     setBusy(false);
     if (err) { setError(errorText(err.message)); void load(); return; }
@@ -79,22 +100,26 @@ export default function Invite() {
         <div className="gala-bg absolute inset-0" />
         <div className="relative mx-auto max-w-3xl px-5 pb-14 pt-32 text-center sm:pt-40">
           <CallMarks />
-          <p className="eyebrow mt-10 block">{inv ? categoryLabel(inv.category) : 'Invitation'}</p>
+          <p className="eyebrow mt-10 block">{inv ? (inv.is_public ? 'Your RSVP' : categoryLabel(inv.category)) : 'Invitation'}</p>
           <h1 className="mt-5 text-2xl font-extralight uppercase leading-[1.2] tracking-[0.16em] text-ivory sm:text-4xl">
             {inv ? <><span className="block font-serif text-xl normal-case italic tracking-normal text-ivory/80 sm:text-2xl">You are cordially invited,</span><span className="mt-3 block">{inv.group_name}</span></> : 'Your invitation'}
           </h1>
           <Ornament className="mt-6" />
           {inv && (
             <>
-              <p className="mx-auto mt-6 max-w-xl leading-relaxed text-muted">{inv.event.title}. Each attendee claims one slot with their own details.
-                Approved attendees receive their QR ticket by email.</p>
+              <p className="mx-auto mt-6 max-w-xl leading-relaxed text-muted">{inv.is_public
+                ? <>{inv.event.title}. Here you can review and update your RSVP. Once approved, your QR ticket is sent by email.</>
+                : <>{inv.event.title}. Each attendee claims one slot with their own details. Approved attendees receive their QR ticket by email.</>}</p>
+              {inv.travel && (
+                <p className="mx-auto mt-4 max-w-xl text-sm text-ivory/80">Travelling from {regionName(inv.region)}? You can add your flights and accommodation on this same page,{' '}
+                  <a href="#travel" className="text-teal underline">below</a>, and update them any time.</p>)}
               <dl className="deco-frame mx-auto mt-8 grid max-w-2xl divide-y divide-ivory/10 overflow-hidden rounded-2xl border border-ivory/10 bg-midnight/60 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
                 <div className="px-4 py-4"><dt className="font-label text-[0.65rem] tracking-[0.3em] text-teal">DATE</dt>
                   <dd className="mt-2 font-display text-lg text-ivory">{inv.event.starts_at ? <>{fmtDate(inv.event.starts_at)}<span className="block text-sm text-muted">{fmtTime(inv.event.starts_at)}</span></> : 'To be announced'}</dd></div>
                 <div className="px-4 py-4"><dt className="font-label text-[0.65rem] tracking-[0.3em] text-teal">VENUE</dt>
                   <dd className="mt-2 font-display text-lg text-ivory">{inv.event.venue || 'To be announced'}</dd></div>
-                <div className="px-4 py-4"><dt className="font-label text-[0.65rem] tracking-[0.3em] text-teal">SLOTS LEFT</dt>
-                  <dd className="mt-2 font-display text-lg text-signal">{left} of {inv.slots}</dd></div>
+                <div className="px-4 py-4"><dt className="font-label text-[0.65rem] tracking-[0.3em] text-teal">{inv.is_public ? 'SEAT' : 'SLOTS LEFT'}</dt>
+                  <dd className="mt-2 font-display text-lg text-signal">{inv.is_public ? (inv.claimed ? '1 reserved' : 'Cancelled') : `${left} of ${inv.slots}`}</dd></div>
               </dl>
             </>
           )}
@@ -112,10 +137,15 @@ export default function Invite() {
               <h2 className="text-3xl text-ivory">Slot claimed</h2>
               <p className="mt-2 text-muted">Your reference is <strong className="text-signal">{done.reference}</strong>. Once approved, your QR ticket will be sent to <strong className="text-signal">{done.email}</strong>. Please check your spam folder too.</p>
               {open && <p className="mt-2 text-sm text-muted">The form below is ready for the next attendee.</p>}
+              {inv?.travel && <a href="#travel" className="btn btn-primary mt-5">Next: add flights and accommodation</a>}
             </div>
           )}
 
-          {state === 'ready' && inv && (inv.status !== 'active' ? (
+          {state === 'ready' && inv && inv.is_public && inv.claimed === 0 && (
+            <div className="card text-center"><h2 className="text-xl">This RSVP was cancelled</h2>
+              <p className="mt-2 text-muted">You can RSVP again on the <a href={RSVP_PATH} className="text-teal underline">RSVP page</a>.</p></div>)}
+
+          {state === 'ready' && inv && !inv.is_public && (inv.status !== 'active' ? (
             <div className="card"><h2 className="text-xl">This invitation is closed</h2><p className="mt-2 text-muted">Please contact JCI Davao if you still need a slot.</p></div>
           ) : left === 0 ? (
             <div className="card"><h2 className="text-xl">All slots are claimed</h2><p className="mt-2 text-muted">Every slot on this invitation has been taken. Please contact your contact person or JCI Davao.</p></div>
@@ -129,7 +159,9 @@ export default function Invite() {
                 <div><label className="label" htmlFor="position">Position</label>
                   <input id="position" name="position" className="input" required minLength={2} maxLength={120} /></div>
                 <div><label className="label" htmlFor="chapter">Chapter</label>
-                  <input id="chapter" name="chapter" className="input" required minLength={2} maxLength={160} placeholder="e.g. JCI Cebu" /></div>
+                  {inv.chapter_id && inv.chapter_name
+                    ? <LockedChapter id="chapter" name={inv.chapter_name} />
+                    : <ChapterSelect id="chapter" chapters={inv.chapters} />}</div>
               </div>
               <div className="grid gap-5 sm:grid-cols-2">
                 <div><label className="label" htmlFor="mobile">Mobile number</label>
@@ -142,14 +174,14 @@ export default function Invite() {
               <input name="website" tabIndex={-1} autoComplete="off" aria-hidden className="hidden" />
               {error && <p className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
               <button className="btn btn-primary w-full !py-3 !text-base" disabled={busy}>{busy ? 'Submitting…' : 'Claim my slot'}</button>
-              <p className="text-center text-xs text-muted">Your name and email will be visible to others using this invitation link. Anyone with the link can edit or cancel a slot, and every change is logged with their name.</p>
+              <p className="text-center text-xs text-muted">Your name, position and email will be visible to others using this invitation link. Anyone with the link can edit or cancel a slot, and every change is logged with their name.</p>
             </form>
           ))}
 
           {state === 'ready' && inv && (
             <div className="card !p-0">
               <div className="flex items-center justify-between border-b border-line px-5 py-3">
-                <h2 className="text-2xl text-ivory">Who has claimed a slot</h2><span className="text-sm text-muted">{inv.claimed} of {inv.slots}</span>
+                <h2 className="text-2xl text-ivory">{inv.is_public ? 'Your details' : 'Who has claimed a slot'}</h2>{!inv.is_public && <span className="text-sm text-muted">{inv.claimed} of {inv.slots}</span>}
               </div>
               {notice && <p className="border-b border-line bg-teal/10 px-5 py-3 text-sm" role="status">{notice}</p>}
               {inv.claimants.length === 0 ? <p className="px-5 py-4 text-sm text-muted">No one yet.</p> : (
@@ -159,7 +191,13 @@ export default function Invite() {
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <div className="font-semibold">{i + 1}. {c.name}</div>
+                          <div className="text-muted">{c.position}{c.chapter ? ` · ${c.chapter}` : ''}</div>
                           <div className="text-muted">{c.email}</div>
+                          {inv.travel && (() => { const t = travelStatus(inv, c.id); return (
+                            <div className="mt-1.5 flex flex-wrap gap-1.5 text-[0.65rem]">
+                              {([['arrival', 'Arrival'], ['departure', 'Departure'], ['stay', 'Stay']] as const).map(([k, l]) => (
+                                <span key={k} className={`rounded-full border px-2 py-0.5 ${t[k] ? 'border-teal/50 text-teal' : 'border-line text-muted'}`}>{t[k] ? '✓ ' : ''}{l}</span>))}
+                            </div>); })()}
                           {c.last_edit && <div className="text-xs text-muted">Edited by: <span className="font-semibold text-ink">{c.last_edit.by}</span> · {fmtStamp(c.last_edit.at)}</div>}
                         </div>
                         {inv.status === 'active' && c.id && (c.checked_in ? <span className="badge bg-teal/20 text-teal">Checked in</span> : (
@@ -169,13 +207,15 @@ export default function Invite() {
                           </div>))}
                       </div>
                       {editing?.id === c.id && (
-                        <ClaimEditor key={`${c.id}-${editing.mode}`} inviteId={id} code={code} claimant={c} mode={editing.mode} errorText={errorText}
+                        <ClaimEditor key={`${c.id}-${editing.mode}`} inviteId={id} code={code} claimant={c} chapters={inv.chapters} chapterLocked={!!inv.chapter_id} mode={editing.mode} errorText={errorText}
                           onClose={() => setEditing(null)}
                           onDone={(m) => { setEditing(null); setNotice(m); setDone(null); void load(); }} />)}
                     </li>))}
                 </ol>)}
             </div>
           )}
+
+          {state === 'ready' && inv && inv.travel && <Travel inv={inv} inviteId={id} code={code} onChanged={() => void load()} errorText={errorText} />}
 
           {state === 'ready' && inv && inv.history.length > 0 && (
             <details className="card !p-0">

@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import QRCode from 'qrcode';
-import { esc, eventTable, eventWhen, isUuid, layout, requireAdmin, sendMail, serviceDb } from './_lib/server.js';
+import { ticketEmail } from './_lib/email.js';
+import { appUrl, eventWhen, isUuid, requireAdmin, sendMail, serviceDb } from './_lib/server.js';
 
 /**
  * Admin only. Approves a pending reservation (creating its QR ticket) and emails the ticket.
@@ -23,7 +24,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(400).json({ error: msg });
   }
 
-  const { data: r } = await db.from('reservations').select('*, invitations(group_name)').eq('id', id).single();
+  const { data: r } = await db.from('reservations').select('*, invitations(group_name, region, code, is_public)').eq('id', id).single();
   const { data: tickets } = await db.from('tickets').select('*').eq('reservation_id', id).eq('status', 'valid').order('ticket_no');
   const { data: ev } = await db.from('event_settings').select('title, venue, starts_at').single();
   if (!r || !tickets || !ev) return res.status(500).json({ error: 'Could not load reservation.' });
@@ -34,20 +35,33 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       content: await QRCode.toBuffer(t.code, { margin: 2, width: 360, errorCorrectionLevel: 'M' }),
       cid: `ticket-${t.ticket_no}@jcidavao`,
     })));
-    const blocks = tickets.map((t) => `
-      <div style="border:1px solid #D9DFEC;border-radius:8px;padding:14px;margin:12px 0;text-align:center">
-        <div style="font-weight:700">${esc(r.name)}</div>
-        ${t.seat_label ? `<div style="color:#3A67B1">Seat ${esc(t.seat_label)}</div>` : ''}
-        <img src="cid:ticket-${t.ticket_no}@jcidavao" alt="Your ticket QR code" width="220" height="220" style="margin-top:8px" />
-      </div>`).join('');
-    const group = (r.invitations as { group_name: string } | null)?.group_name;
-    const html = layout('Your RSVP is confirmed', `
-      <p style="line-height:1.55">Hi ${esc(r.name)}, your RSVP has been approved. Present the QR code below at the entrance. It admits one person and works once.</p>
-      ${eventTable([['Event', ev.title], ['When', eventWhen(ev.starts_at)], ['Where', ev.venue ?? 'To be announced'],
-        ...(group ? [['Invitation', group] as [string, string]] : []), ['Reference', r.reference]])}
-      ${blocks}
-      <p style="font-size:12px;color:#5D6884">Keep this code private. Anyone with it can use your ticket.</p>`);
-    await sendMail({ to: r.email, subject: `Your QR ticket: ${ev.title} (${r.reference})`, html, attachments });
+    const invRow = r.invitations as { group_name: string; region: string; code: string; is_public: boolean } | null;
+    const group = invRow?.group_name;
+    // Travel details on file for this guest (travelling chapters only).
+    let travel: { lines: string[]; link: string } | null = null;
+    if (invRow && invRow.region !== 'XI') {
+      const [{ data: fl }, { data: st }] = await Promise.all([
+        db.from('travel_flight_passengers').select('travel_flights(direction, airline, flight_no, airport, flight_date, flight_time)').eq('reservation_id', id),
+        db.from('travel_stay_guests').select('travel_stays(name, address, check_in, check_out)').eq('reservation_id', id),
+      ]);
+      type F = { direction: string; airline: string | null; flight_no: string; airport: string | null; flight_date: string; flight_time: string | null };
+      type S = { name: string; address: string; check_in: string | null; check_out: string | null };
+      const flights = (fl ?? []).map((x) => x.travel_flights as unknown as F).filter(Boolean);
+      const stays = (st ?? []).map((x) => x.travel_stays as unknown as S).filter(Boolean);
+      const day = (d: string | null) => (d ? new Date(`${d}T00:00:00+08:00`).toLocaleDateString('en-PH', { dateStyle: 'medium', timeZone: 'Asia/Manila' }) : '');
+      const lines = [
+        ...flights.map((f) => `${f.direction === 'arrival' ? 'Arrival' : 'Departure'}: ${f.flight_no}${f.airline ? ` (${f.airline})` : ''}, ${day(f.flight_date)}${f.flight_time ? ` ${f.flight_time.slice(0, 5)}` : ''}${f.airport ? `, ${f.direction === 'arrival' ? 'from' : 'to'} ${f.airport}` : ''}`),
+        ...stays.map((s) => `Staying at: ${s.name}, ${s.address}${s.check_in ? ` (${day(s.check_in)}${s.check_out ? ` to ${day(s.check_out)}` : ''})` : ''}`),
+      ];
+      travel = { lines, link: `${appUrl()}/invite?section=travel#invitation=${r.invitation_id}&code=${invRow.code}` };
+    }
+    const mail = ticketEmail({
+      name: r.name, reference: r.reference, eventTitle: ev.title, when: eventWhen(ev.starts_at), venue: ev.venue ?? 'To be announced',
+      group: invRow && !invRow.is_public ? group ?? null : null,
+      tickets: tickets.map((t) => ({ cid: `ticket-${t.ticket_no}@jcidavao`, seat: t.seat_label })),
+      travel, myRsvpUrl: `${appUrl()}/my-rsvp`,
+    });
+    await sendMail({ to: r.email, ...mail, attachments });
     await db.from('reservations').update({ email_sent_at: new Date().toISOString(), email_error: null }).eq('id', id);
     return res.status(200).json({ ok: true, emailSent: true });
   } catch (e) {

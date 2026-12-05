@@ -1,18 +1,10 @@
-import { FormEvent, useState } from 'react';
+import { Link } from 'react-router-dom';
+import PublicRsvpForm from '../../components/PublicRsvpForm';
 import { CallMarks, Countdown, Ornament, Reveal } from '../../components/site/ui';
 import { FULL_SITE } from '../../config';
 import { SITE, TBA } from '../../content/site';
 import { fmtDate, fmtTime } from '../../lib/format';
-import { supabase } from '../../lib/supabase';
 import { useEvent } from '../../lib/useEvent';
-
-function errorMessage(raw: string): string {
-  if (raw.includes('rsvp_closed')) return 'RSVPs are currently closed.';
-  if (raw.includes('full')) return 'Sorry, all seats are taken.';
-  if (raw.includes('invalid_email')) return 'Please enter a valid email address.';
-  if (raw.includes('invalid_')) return 'Please check your details and try again.';
-  return 'Something went wrong. Please try again.';
-}
 
 function Notice({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -25,26 +17,6 @@ function Notice({ title, children }: { title: string; children: React.ReactNode 
 
 export default function Rsvp() {
   const { ev, error: loadError, reload } = useEvent();
-  const [done, setDone] = useState<{ reference: string; email: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const f = new FormData(e.currentTarget);
-    if (f.get('website')) return; // honeypot
-    setBusy(true); setError('');
-    const email = String(f.get('email'));
-    const { data, error: err } = await supabase.rpc('submit_rsvp', {
-      p_name: String(f.get('name')), p_email: email, p_org: String(f.get('org')), p_position: String(f.get('position')),
-    });
-    setBusy(false);
-    if (err) { setError(errorMessage(err.message)); void reload(); return; }
-    setDone({ reference: (data as { reference: string }).reference, email });
-    void reload();
-    document.getElementById('rsvp')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
-
   const seatsText = ev?.show_public_count ? `${ev.seats_left} of ${ev.capacity}` : ev ? (ev.full ? 'Fully booked' : 'Available') : '…';
 
   return (
@@ -86,17 +58,7 @@ export default function Rsvp() {
       </section>
 
       <section id="rsvp" className="mx-auto max-w-2xl scroll-mt-24 px-5 pt-4">
-        {done ? (
-          <div className="card deco-frame !p-10 text-center" role="status">
-            <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-teal/60 text-2xl text-teal">✓</span>
-            <h2 className="mt-5 text-2xl font-light uppercase tracking-[0.18em] text-ivory">RSVP received</h2>
-            <p className="mx-auto mt-4 max-w-md leading-relaxed text-muted">
-              Your reference is <strong className="text-teal">{done.reference}</strong>. Once the organizers approve it, your QR code ticket will be sent to <strong className="text-teal">{done.email}</strong>. Please check your spam folder too.
-            </p>
-            <Ornament className="mt-8" />
-            <p className="mt-6 text-sm text-muted">Each attendee must submit their own RSVP with their own email.</p>
-          </div>
-        ) : loadError ? (
+        {loadError ? (
           <div className="card text-red-700" role="alert">We could not load the RSVP form. Please refresh or try again later.</div>
         ) : !ev ? (
           <div className="card text-center text-muted">Loading…</div>
@@ -105,30 +67,9 @@ export default function Rsvp() {
         ) : ev.full ? (
           <Notice title="Fully booked">All seats have been reserved. Please contact the organizers.</Notice>
         ) : (
-          <Reveal>
-            <form onSubmit={submit} className="card deco-frame space-y-6 !p-7 sm:!p-10">
-              <div className="text-center">
-                <p className="eyebrow">Reserve your seat</p>
-                <h2 className="mt-4 text-2xl font-light uppercase tracking-[0.18em] text-ivory">RSVP details</h2>
-              </div>
-              <div><label className="label" htmlFor="name">Full name</label>
-                <input id="name" name="name" className="input" required minLength={2} maxLength={120} autoComplete="name" /></div>
-              <div><label className="label" htmlFor="email">Email</label>
-                <input id="email" name="email" type="email" className="input" required maxLength={200} autoComplete="email" />
-                <p className="mt-1.5 text-xs text-muted">Your QR code ticket is sent here after approval.</p></div>
-              <div className="grid gap-6 sm:grid-cols-2">
-                <div><label className="label" htmlFor="org">Local Organization</label>
-                  <input id="org" name="org" className="input" required minLength={2} maxLength={160} placeholder="e.g. JCI Davao" /></div>
-                <div><label className="label" htmlFor="position">Position</label>
-                  <input id="position" name="position" className="input" required minLength={2} maxLength={120} /></div>
-              </div>
-              <input name="website" tabIndex={-1} autoComplete="off" aria-hidden className="hidden" />
-              {error && <p className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
-              <button className="btn btn-primary w-full !py-3.5 !text-base" disabled={busy}>{busy ? 'Submitting…' : 'Submit RSVP'}</button>
-              <p className="text-center text-xs text-muted">No payment needed. Submitting reserves your slot pending approval.</p>
-            </form>
-          </Reveal>
+          <Reveal><PublicRsvpForm onSubmitted={() => void reload()} /></Reveal>
         )}
+        <p className="mt-8 text-center text-sm text-muted">Already RSVP'd, or invited through a link? <Link to="/my-rsvp" className="text-teal underline">Open My RSVP</Link> to view or edit it.</p>
         {!FULL_SITE && (
           <p className="mt-10 text-center font-serif text-xl italic text-ivory/70">The full event website, with the program and the 2027 Board, is coming soon.</p>
         )}

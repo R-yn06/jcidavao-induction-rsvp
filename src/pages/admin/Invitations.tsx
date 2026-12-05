@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { categoryLabel, CATEGORIES, inviteLink } from '../../lib/categories';
+import { isTravelling, shortRegion } from '../../lib/regions';
 import { supabase } from '../../lib/supabase';
 import type { Invitation } from '../../lib/types';
 import InvitationForm from './InvitationForm';
@@ -16,7 +17,7 @@ export default function Invitations() {
 
   const load = useCallback(async () => {
     const [{ data: invs }, { data: res }] = await Promise.all([
-      supabase.from('invitations').select('*').order('created_at', { ascending: false }),
+      supabase.from('invitations').select('*').eq('is_public', false).order('created_at', { ascending: false }),
       supabase.from('reservations').select('invitation_id, status').not('invitation_id', 'is', null),
     ]);
     setRows(((invs ?? []) as Invitation[]).map((i) => {
@@ -42,21 +43,22 @@ export default function Invitations() {
           <p className="text-sm text-muted">Active invitations: {totals.claimed} of {totals.slots} slots claimed.</p></div>
         {!creating && <button className="btn btn-primary" onClick={() => setCreating(true)}>New invitation</button>}
       </div>
-      {creating && <InvitationForm onCancel={() => setCreating(false)} onSaved={(id) => nav(`/admin/invitations/${id}`)} />}
+      {creating && <InvitationForm onCancel={() => setCreating(false)} onSaved={(id, msg) => nav(`/admin/invitations/${id}`, { state: { msg } })} />}
       <select className="input !w-60" value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Filter by category">
         <option value="all">All categories</option>
         {CATEGORIES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
       </select>
       <div className="card overflow-x-auto !p-0">
         <table className="w-full">
-          <thead className="border-b border-line"><tr><th className="th">Group</th><th className="th">Category</th><th className="th">Contact</th><th className="th">Claimed</th><th className="th">Status</th><th className="th" /></tr></thead>
+          <thead className="border-b border-line"><tr><th className="th">Group</th><th className="th">Category</th><th className="th">Region</th><th className="th">Contact</th><th className="th">Claimed</th><th className="th">Status</th><th className="th" /></tr></thead>
           <tbody className="divide-y divide-line">
-            {rows === null && <tr><td className="td text-muted" colSpan={6}>Loading…</td></tr>}
-            {rows && shown.length === 0 && <tr><td className="td text-muted" colSpan={6}>No invitations yet.</td></tr>}
+            {rows === null && <tr><td className="td text-muted" colSpan={7}>Loading…</td></tr>}
+            {rows && shown.length === 0 && <tr><td className="td text-muted" colSpan={7}>No invitations yet.</td></tr>}
             {shown.map((r) => (
               <tr key={r.id}>
                 <td className="td"><Link to={`/admin/invitations/${r.id}`} className="font-semibold text-jci underline">{r.group_name}</Link></td>
                 <td className="td text-sm">{categoryLabel(r.category)}</td>
+                <td className="td text-sm">{shortRegion(r.region)}{isTravelling(r.region) && <div className="text-xs text-jci">Travelling</div>}</td>
                 <td className="td"><div>{r.contact_name}</div><div className="text-xs text-muted">{r.contact_email}</div></td>
                 <td className="td"><span className="font-semibold">{r.claimed} / {r.slots}</span><div className="text-xs text-muted">{r.approved} approved</div></td>
                 <td className="td">{r.status === 'active' ? <span className="badge bg-teal/20 text-[#2c7d69]">Active</span> : <span className="badge bg-line text-muted">Revoked</span>}
