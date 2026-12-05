@@ -1,0 +1,52 @@
+import { Navigate, Route, Routes } from 'react-router-dom';
+import SiteLayout from './components/site/SiteLayout';
+import { FULL_SITE } from './config';
+import AdminLayout from './pages/admin/AdminLayout';
+import CheckIn from './pages/admin/CheckIn';
+import Dashboard from './pages/admin/Dashboard';
+import InvitationDetail from './pages/admin/InvitationDetail';
+import Invitations from './pages/admin/Invitations';
+import ReservationDetail from './pages/admin/ReservationDetail';
+import Reservations from './pages/admin/Reservations';
+import Invite from './pages/Invite';
+import Board from './pages/site/Board';
+import EventDetails from './pages/site/EventDetails';
+import Home from './pages/site/Home';
+import Program from './pages/site/Program';
+import Quill from './pages/site/Quill';
+import Rsvp from './pages/site/Rsvp';
+
+export default function App() {
+  return (
+    <Routes>
+      <Route element={<SiteLayout />}>
+        {FULL_SITE ? (
+          <>
+            <Route path="/" element={<Home />} />
+            <Route path="/event" element={<EventDetails />} />
+            <Route path="/program" element={<Program />} />
+            <Route path="/board" element={<Board />} />
+            <Route path="/quill" element={<Quill />} />
+            <Route path="/rsvp" element={<Rsvp />} />
+          </>
+        ) : (
+          // RSVP mode: the RSVP form is the whole public site. Other pages are hidden until launch.
+          <>
+            <Route path="/" element={<Rsvp />} />
+            <Route path="/rsvp" element={<Navigate to="/" replace />} />
+          </>
+        )}
+        <Route path="/invite" element={<Invite />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
+      <Route path="/admin" element={<AdminLayout />}>
+        <Route index element={<Dashboard />} />
+        <Route path="reservations" element={<Reservations />} />
+        <Route path="reservations/:id" element={<ReservationDetail />} />
+        <Route path="invitations" element={<Invitations />} />
+        <Route path="invitations/:id" element={<InvitationDetail />} />
+        <Route path="checkin" element={<CheckIn />} />
+      </Route>
+    </Routes>
+  );
+}

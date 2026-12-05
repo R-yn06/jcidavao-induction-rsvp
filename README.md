@@ -1,1 +1,65 @@
-# jcidavao-induction-rsvp
+# JCI Davao Induction and Senate Investiture 2027: RSVP
+
+Vite + React + Tailwind site on Vercel, with Supabase (Postgres + Auth) and Gmail SMTP.
+Same branding as `jcidavao-doomsday-tickets`. Target domain: `induction79.jcidavao.org`.
+
+## How it works
+
+1. An attendee fills in name, email, Local Organization and Position on `/`. Each RSVP is one seat, so every attendee submits their own. No account, no payment. Pending and approved RSVPs count against the 250 capacity.
+2. An admin signs in at `/admin`, opens **Reservations** and approves or declines.
+3. **Only on approval** the server creates the QR ticket and emails it (Gmail SMTP). Declining or cancelling sends no email.
+4. Admins can view the QR ticket, assign an optional seat label, and resend the email.
+5. On the day, **Check-in** (`/admin/checkin`) takes input from the QR scanner device. It acts like a keyboard, so the box stays focused and each scan is submitted automatically. Results are ADMIT, ALREADY CHECKED IN, REVOKED or INVALID.
+
+The dashboard shows reserved, left, pending, approved and checked-in counts. You can change capacity, close RSVPs, and toggle whether "seats left" is shown publicly.
+
+## Setup
+
+### 1. Supabase
+1. Create a project. In the SQL editor run the files in `supabase/migrations/` in order (`0001` to `0005`), or push them with `supabase db push --db-url "$DB_URL"`.
+2. Authentication > Users > **Add user** (email + password, tick auto-confirm). Copy the user's UUID.
+3. Make them an admin:
+   ```sql
+   insert into public.admins (user_id) values ('<user uuid>');
+   ```
+4. In Authentication > Sign In / Providers, disable **Allow new users to sign up** so only users you create can sign in.
+
+### 2. Gmail SMTP
+Use a JCI Davao Gmail account with 2-step verification on, then create an **App password** (Google Account > Security > App passwords). Gmail limits sending to about 500 emails a day, which is enough for 250 seats.
+
+### 3. Environment variables
+Copy `.env.example` to `.env` locally, and set the same names in Vercel > Project > Settings > Environment Variables.
+`SUPABASE_SERVICE_ROLE_KEY` and `SMTP_PASS` are server only. Never prefix them with `VITE_`.
+
+### 4. Deploy
+Import the repo in Vercel (framework preset: Vite). Add the domain `induction79.jcidavao.org` under Settings > Domains and create the DNS record Vercel shows (CNAME `induction79` to `cname.vercel-dns.com`).
+
+### Local development
+```
+npm install
+npm run dev        # serves the site and the /api email functions, using .env.local
+```
+
+## Site mode: RSVP only or full website
+Set `VITE_SITE_MODE` (in `.env.local` and in Vercel > Settings > Environment Variables):
+- `rsvp` (default): only the RSVP page is public, plus invitation links and `/admin`. Other pages redirect to `/`.
+- `full`: the full event website: Home, The Event, Program, Board 2027, The Quill, and RSVP at `/rsvp`.
+
+Vite reads this at build time, so redeploy after changing it on Vercel. To preview the full site before launch, set `full` for the **Preview** environment only and `rsvp` for **Production**.
+
+Website copy (program, board names and photos, The Quill articles, FAQs, dress code, contact links) is in `src/content/site.ts`. Date, time, venue and seat counts come from Admin > Dashboard > Event settings. Board photos go in `public/board/`.
+
+## Invitation links
+- Admin creates an invitation per Local Organization / group with a category and slot count, and emails the link to the contact person.
+- Each attendee claims one slot (full name, position, chapter, mobile, email, optional Messenger link).
+- Anyone with the link sees who claimed (name and email only), and can **edit** or **cancel** any slot. They must give their name, which is logged in the history ("Edited by: ...").
+- Changing a slot's name or email counts as a new person: the old QR ticket stops working and the claim returns to pending for approval. Checked-in slots cannot be changed.
+
+## Security notes
+- Browsers can only read or write through RLS and `security definer` functions. Anonymous visitors can only read public event info and submit an RSVP; the RSVP function validates input and checks capacity under a row lock.
+- Approval runs only in `/api/approve`: it verifies the caller's Supabase session, checks the `admins` table, then uses the service role key.
+- Ticket codes are random 128-bit values and each works once.
+- The public form has a honeypot field but no CAPTCHA. If spam RSVPs appear, add Cloudflare Turnstile.
+
+## Placeholders to fill in
+Event date, time and venue are not set. Edit them in **Dashboard > Event settings**.

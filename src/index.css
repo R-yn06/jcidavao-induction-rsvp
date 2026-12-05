@@ -1,0 +1,107 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  /* Light theme (admin). Values are "R G B" so Tailwind opacity modifiers work. */
+  :root {
+    --ink: 17 25 54; --muted: 93 104 132; --line: 217 223 236; --mist: 244 246 250; --surface: 255 255 255;
+    --jci-cyan: #0097D7;
+  }
+  /* Midnight theme (public site): set on <html class="gala">, removed inside /admin. */
+  .gala {
+    --ink: 245 242 234; --muted: 168 174 204; --line: 44 50 98; --mist: 10 9 32; --surface: 22 24 62;
+    color-scheme: dark;
+  }
+  body { @apply bg-mist font-sans text-ink antialiased; font-feature-settings: 'tnum' 1; }
+  h1, h2, h3 { @apply font-semibold tracking-tight text-ink; }
+  ::selection { background: var(--jci-cyan); color: white; }
+  :focus-visible { outline: 3px solid var(--jci-cyan); outline-offset: 3px; }
+  .gala ::selection { background: #0099D0; color: #fff; }
+  .gala :focus-visible { outline-color: #5BB9B5; }
+  .gala h1, .gala h2, .gala h3 { font-family: theme('fontFamily.display'); font-weight: 500; letter-spacing: 0; }
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+}
+
+@layer components {
+  .btn { @apply inline-flex items-center justify-center rounded-md px-4 py-2.5 text-sm font-semibold transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-primary { @apply bg-orange text-white shadow-sm hover:-translate-y-0.5 hover:bg-[#d96d12] hover:shadow-md; }
+  .btn-ghost { @apply border border-line bg-surface text-ink shadow-sm hover:border-jci hover:bg-[#eef3fb]; }
+  .btn-danger { @apply border border-red-300 bg-surface text-red-700 hover:bg-red-50; }
+  .card { @apply rounded-xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(10,15,41,0.06)]; }
+  .input { @apply w-full rounded-md border border-line bg-surface px-3 py-2.5 text-sm text-ink placeholder:text-muted/70 transition-shadow focus:border-cyan focus:ring-2 focus:ring-cyan/20; }
+  .label { @apply mb-1.5 block text-sm font-semibold text-ink; }
+  .th { @apply px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-muted; }
+  .td { @apply px-3 py-3 text-sm; }
+  .badge { @apply inline-block rounded-full px-2.5 py-1 text-xs font-bold tracking-wide; }
+  .eyebrow { @apply text-xs font-bold uppercase tracking-[0.18em] text-cyan; }
+
+  /* ---------- Midnight overrides of the shared components ---------- */
+  .gala .card {
+    border-color: rgb(91 185 181 / 0.16);
+    background: linear-gradient(180deg, rgb(32 74 145 / 0.16), rgb(23 19 60 / 0.35));
+    box-shadow: 0 30px 80px -40px rgb(0 0 0 / 0.85), inset 0 1px 0 rgb(245 242 234 / 0.05);
+    @apply rounded-2xl backdrop-blur-sm;
+  }
+  .gala .btn { @apply rounded-full px-6 font-label font-semibold; }
+  .gala .btn { @apply text-[0.72rem] uppercase tracking-[0.22em]; }
+  .gala .btn-primary { color: #17133C; background: #F5F2EA; box-shadow: 0 14px 34px -16px rgb(0 0 0 / 0.9); }
+  .gala .btn-primary:hover { background: #ffffff; box-shadow: 0 0 0 1px #5BB9B5, 0 18px 40px -16px rgb(0 153 208 / 0.55); }
+  .gala .btn-ghost { @apply bg-transparent text-ivory shadow-none; border-color: rgb(245 242 234 / 0.35); }
+  .gala .btn-ghost:hover { border-color: #5BB9B5; background: rgb(91 185 181 / 0.1); }
+  .gala .btn-danger { @apply bg-transparent; color: #fca5a5; border-color: rgb(248 113 113 / 0.4); }
+  .gala .btn-danger:hover { background: rgb(127 29 29 / 0.3); }
+  .gala .input { @apply rounded-lg py-3; background: rgb(8 7 28 / 0.55); border-color: rgb(91 185 181 / 0.22); }
+  .gala .input:focus { border-color: #0099D0; --tw-ring-color: rgb(0 153 208 / 0.3); }
+  .gala .label { @apply font-label text-[0.7rem] font-semibold uppercase tracking-[0.16em]; color: #5BB9B5; }
+  .gala .eyebrow { @apply font-label text-[0.66rem] font-semibold uppercase tracking-[0.34em] text-teal; }
+  .gala .bg-red-50 { background-color: rgb(127 29 29 / 0.3); }
+  .gala .text-red-700 { color: #fca5a5; }
+  .gala .border-red-300 { border-color: rgb(248 113 113 / 0.4); }
+
+  /* ---------- Frontier 79 building blocks ---------- */
+  .text-sunrise {
+    background-image: linear-gradient(95deg, #F58A20 0%, #F7A531 40%, #F2C500 70%, #F58A20 100%);
+    background-size: 200% auto;
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .text-horizon {
+    background-image: linear-gradient(95deg, #0099D0 0%, #5BB9B5 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .hairline { height: 1px; background: linear-gradient(90deg, transparent, rgb(91 185 181 / 0.55), transparent); }
+  .bar-horizon { background: linear-gradient(90deg, #204A91, #0099D0, #5BB9B5); }
+  .bar-sunrise { background: linear-gradient(90deg, #F58A20, #F2C500); }
+  /* Glows only: the animated contour canvas shows through. */
+  .gala-bg {
+    background:
+      radial-gradient(1100px 620px at 50% -14%, rgb(32 74 145 / 0.55), transparent 62%),
+      radial-gradient(700px 480px at 90% 20%, rgb(0 153 208 / 0.12), transparent 60%),
+      radial-gradient(900px 500px at 10% 90%, rgb(23 19 60 / 0.7), transparent 60%);
+  }
+  /* "Frame / focus": four corner brackets from the brand book. */
+  .deco-frame { position: relative; }
+  .deco-frame::before {
+    content: ''; position: absolute; inset: -7px; pointer-events: none; --c: rgb(91 185 181 / 0.75); --l: 18px;
+    background:
+      linear-gradient(var(--c), var(--c)) top left / var(--l) 1px, linear-gradient(var(--c), var(--c)) top left / 1px var(--l),
+      linear-gradient(var(--c), var(--c)) top right / var(--l) 1px, linear-gradient(var(--c), var(--c)) top right / 1px var(--l),
+      linear-gradient(var(--c), var(--c)) bottom left / var(--l) 1px, linear-gradient(var(--c), var(--c)) bottom left / 1px var(--l),
+      linear-gradient(var(--c), var(--c)) bottom right / var(--l) 1px, linear-gradient(var(--c), var(--c)) bottom right / 1px var(--l);
+    background-repeat: no-repeat;
+  }
+  /* Ivory card for logos printed on white (multiply turns the white into ivory). */
+  .plate { @apply rounded-2xl bg-ivory; box-shadow: 0 40px 90px -35px rgb(0 0 0 / 0.9), 0 0 0 1px rgb(245 242 234 / 0.6); }
+  .plate img { mix-blend-mode: multiply; }
+  .nav-link { @apply relative font-label text-[0.7rem] font-semibold uppercase tracking-[0.2em] text-ivory/70 transition-colors hover:text-ivory; }
+  .nav-link.active { @apply text-ivory; }
+  .nav-link.active::after { content: ''; @apply absolute -bottom-2 left-1/2 h-[2px] w-6 -translate-x-1/2 rounded-full; background: linear-gradient(90deg, #F58A20, #F2C500); }
+
+  .reveal { opacity: 0; transform: translateY(18px); transition: opacity .9s ease, transform .9s cubic-bezier(.2,.7,.2,1); }
+  .reveal.is-visible { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; } }
+}

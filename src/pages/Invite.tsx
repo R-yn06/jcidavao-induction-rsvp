@@ -1,0 +1,189 @@
+import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import ClaimEditor from '../components/ClaimEditor';
+import { PublicHistory } from '../components/ClaimHistory';
+import { CallMarks, Ornament } from '../components/site/ui';
+import { categoryLabel } from '../lib/categories';
+import { fmtDate, fmtStamp, fmtTime } from '../lib/format';
+import { configured, supabase } from '../lib/supabase';
+import type { PublicInvitation } from '../lib/types';
+
+function readHash() {
+  const p = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  return { id: p.get('invitation') ?? '', code: p.get('code') ?? '' };
+}
+
+const ERRORS: Record<string, string> = {
+  invalid_name: 'Please enter your full name.',
+  invalid_position: 'Please enter your position.',
+  invalid_chapter: 'Please enter your chapter.',
+  invalid_mobile: 'Please enter a valid mobile number, e.g. 0917 123 4567.',
+  invalid_email: 'Please enter a valid email address.',
+  invalid_messenger: 'The Messenger link should start with https://, e.g. https://m.me/yourname.',
+  already_claimed: 'This email has already claimed a slot on this invitation.',
+  invitation_full: 'All slots on this invitation have been claimed.',
+  invitation_closed: 'This invitation is no longer active.',
+  invalid_invitation: 'This invitation link is not valid.',
+  invalid_editor: 'Please enter your name for the edit history.',
+  already_checked_in: 'This attendee has already checked in, so the slot can no longer be changed. Please contact JCI Davao.',
+  claim_closed: 'This slot was already cancelled or declined.',
+  claim_not_found: 'This slot could not be found. Refresh the page and try again.',
+};
+const errorText = (raw: string) => Object.entries(ERRORS).find(([k]) => raw.includes(k))?.[1] ?? 'Something went wrong. Please try again.';
+
+export default function Invite() {
+  const { id, code } = useMemo(readHash, []);
+  const [inv, setInv] = useState<PublicInvitation | null>(null);
+  const [state, setState] = useState<'loading' | 'ready' | 'invalid' | 'error'>('loading');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [done, setDone] = useState<{ reference: string; email: string } | null>(null);
+  const [editing, setEditing] = useState<{ id: string; mode: 'edit' | 'cancel' } | null>(null);
+  const [notice, setNotice] = useState('');
+
+  const load = useCallback(async () => {
+    if (!configured || !id || !code) { setState('invalid'); return; }
+    const { data, error: e } = await supabase.rpc('get_invitation', { p_id: id, p_code: code });
+    if (e) { setState('error'); return; }
+    if (!data) { setState('invalid'); return; }
+    const d = data as Partial<PublicInvitation>;
+    // Tolerate an older database (before 0005): no history and no claim ids.
+    setInv({ ...d, claimants: d.claimants ?? [], history: d.history ?? [] } as PublicInvitation); setState('ready');
+  }, [id, code]);
+  useEffect(() => { void load(); }, [load]);
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const f = new FormData(form);
+    if (f.get('website')) return; // honeypot
+    setBusy(true); setError('');
+    const email = String(f.get('email'));
+    const { data, error: err } = await supabase.rpc('claim_invitation', {
+      p_id: id, p_code: code, p_name: String(f.get('name')), p_position: String(f.get('position')),
+      p_chapter: String(f.get('chapter')), p_mobile: String(f.get('mobile')), p_email: email,
+      p_messenger: String(f.get('messenger') ?? ''),
+    });
+    setBusy(false);
+    if (err) { setError(errorText(err.message)); void load(); return; }
+    setDone({ reference: (data as { reference: string }).reference, email });
+    form.reset();
+    void load();
+  }
+
+  const left = inv ? Math.max(inv.slots - inv.claimed, 0) : 0;
+  const open = inv?.status === 'active' && left > 0;
+
+  return (
+    <>
+      <section className="relative overflow-hidden">
+        <div className="gala-bg absolute inset-0" />
+        <div className="relative mx-auto max-w-3xl px-5 pb-14 pt-32 text-center sm:pt-40">
+          <CallMarks />
+          <p className="eyebrow mt-10 block">{inv ? categoryLabel(inv.category) : 'Invitation'}</p>
+          <h1 className="mt-5 text-2xl font-extralight uppercase leading-[1.2] tracking-[0.16em] text-ivory sm:text-4xl">
+            {inv ? <><span className="block font-serif text-xl normal-case italic tracking-normal text-ivory/80 sm:text-2xl">You are cordially invited,</span><span className="mt-3 block">{inv.group_name}</span></> : 'Your invitation'}
+          </h1>
+          <Ornament className="mt-6" />
+          {inv && (
+            <>
+              <p className="mx-auto mt-6 max-w-xl leading-relaxed text-muted">{inv.event.title}. Each attendee claims one slot with their own details.
+                Approved attendees receive their QR ticket by email.</p>
+              <dl className="deco-frame mx-auto mt-8 grid max-w-2xl divide-y divide-ivory/10 overflow-hidden rounded-2xl border border-ivory/10 bg-midnight/60 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+                <div className="px-4 py-4"><dt className="font-label text-[0.65rem] tracking-[0.3em] text-teal">DATE</dt>
+                  <dd className="mt-2 font-display text-lg text-ivory">{inv.event.starts_at ? <>{fmtDate(inv.event.starts_at)}<span className="block text-sm text-muted">{fmtTime(inv.event.starts_at)}</span></> : 'To be announced'}</dd></div>
+                <div className="px-4 py-4"><dt className="font-label text-[0.65rem] tracking-[0.3em] text-teal">VENUE</dt>
+                  <dd className="mt-2 font-display text-lg text-ivory">{inv.event.venue || 'To be announced'}</dd></div>
+                <div className="px-4 py-4"><dt className="font-label text-[0.65rem] tracking-[0.3em] text-teal">SLOTS LEFT</dt>
+                  <dd className="mt-2 font-display text-lg text-signal">{left} of {inv.slots}</dd></div>
+              </dl>
+            </>
+          )}
+        </div>
+      </section>
+
+        <div className="mx-auto max-w-3xl space-y-6 px-5 pt-10">
+          {state === 'loading' && <div className="card text-muted">Loading…</div>}
+          {state === 'invalid' && <div className="card" role="alert"><h2 className="text-xl">Invitation not found</h2>
+            <p className="mt-2 text-muted">This link is incomplete or no longer valid. Please ask your contact person or JCI Davao for the latest link.</p></div>}
+          {state === 'error' && <div className="card text-red-700" role="alert">We could not load your invitation. Please refresh or try again later.</div>}
+
+          {done && (
+            <div className="card deco-frame" role="status">
+              <h2 className="text-3xl text-ivory">Slot claimed</h2>
+              <p className="mt-2 text-muted">Your reference is <strong className="text-signal">{done.reference}</strong>. Once approved, your QR ticket will be sent to <strong className="text-signal">{done.email}</strong>. Please check your spam folder too.</p>
+              {open && <p className="mt-2 text-sm text-muted">The form below is ready for the next attendee.</p>}
+            </div>
+          )}
+
+          {state === 'ready' && inv && (inv.status !== 'active' ? (
+            <div className="card"><h2 className="text-xl">This invitation is closed</h2><p className="mt-2 text-muted">Please contact JCI Davao if you still need a slot.</p></div>
+          ) : left === 0 ? (
+            <div className="card"><h2 className="text-xl">All slots are claimed</h2><p className="mt-2 text-muted">Every slot on this invitation has been taken. Please contact your contact person or JCI Davao.</p></div>
+          ) : (
+            <form onSubmit={submit} className="card deco-frame space-y-6 !p-7 sm:!p-10">
+              <div><p className="eyebrow">Claim a slot</p><h2 className="mt-2 text-4xl text-ivory">Attendee details</h2>
+                <p className="mt-1 text-sm text-muted">One form per attendee. Use the attendee's own email: the QR ticket is sent there.</p></div>
+              <div><label className="label" htmlFor="name">Full name</label>
+                <input id="name" name="name" className="input" required minLength={2} maxLength={120} autoComplete="name" /></div>
+              <div className="grid gap-5 sm:grid-cols-2">
+                <div><label className="label" htmlFor="position">Position</label>
+                  <input id="position" name="position" className="input" required minLength={2} maxLength={120} /></div>
+                <div><label className="label" htmlFor="chapter">Chapter</label>
+                  <input id="chapter" name="chapter" className="input" required minLength={2} maxLength={160} placeholder="e.g. JCI Cebu" /></div>
+              </div>
+              <div className="grid gap-5 sm:grid-cols-2">
+                <div><label className="label" htmlFor="mobile">Mobile number</label>
+                  <input id="mobile" name="mobile" type="tel" className="input" required maxLength={25} pattern="\+?[0-9][0-9 ()\-]{6,24}" placeholder="0917 123 4567" autoComplete="tel" /></div>
+                <div><label className="label" htmlFor="email">Email</label>
+                  <input id="email" name="email" type="email" className="input" required maxLength={200} autoComplete="email" /></div>
+              </div>
+              <div><label className="label" htmlFor="messenger">Messenger link <span className="font-normal text-muted">(optional)</span></label>
+                <input id="messenger" name="messenger" type="url" className="input" maxLength={300} placeholder="https://m.me/yourname" /></div>
+              <input name="website" tabIndex={-1} autoComplete="off" aria-hidden className="hidden" />
+              {error && <p className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
+              <button className="btn btn-primary w-full !py-3 !text-base" disabled={busy}>{busy ? 'Submitting…' : 'Claim my slot'}</button>
+              <p className="text-center text-xs text-muted">Your name and email will be visible to others using this invitation link. Anyone with the link can edit or cancel a slot, and every change is logged with their name.</p>
+            </form>
+          ))}
+
+          {state === 'ready' && inv && (
+            <div className="card !p-0">
+              <div className="flex items-center justify-between border-b border-line px-5 py-3">
+                <h2 className="text-2xl text-ivory">Who has claimed a slot</h2><span className="text-sm text-muted">{inv.claimed} of {inv.slots}</span>
+              </div>
+              {notice && <p className="border-b border-line bg-teal/10 px-5 py-3 text-sm" role="status">{notice}</p>}
+              {inv.claimants.length === 0 ? <p className="px-5 py-4 text-sm text-muted">No one yet.</p> : (
+                <ol className="divide-y divide-line text-sm">
+                  {inv.claimants.map((c, i) => (
+                    <li key={c.id ?? i} className="px-5 py-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <div className="font-semibold">{i + 1}. {c.name}</div>
+                          <div className="text-muted">{c.email}</div>
+                          {c.last_edit && <div className="text-xs text-muted">Edited by: <span className="font-semibold text-ink">{c.last_edit.by}</span> · {fmtStamp(c.last_edit.at)}</div>}
+                        </div>
+                        {inv.status === 'active' && c.id && (c.checked_in ? <span className="badge bg-teal/20 text-teal">Checked in</span> : (
+                          <div className="flex gap-2">
+                            <button className="btn btn-ghost !px-3 !py-1.5" onClick={() => { setNotice(''); setEditing({ id: c.id, mode: 'edit' }); }}>Edit</button>
+                            <button className="btn btn-danger !px-3 !py-1.5" onClick={() => { setNotice(''); setEditing({ id: c.id, mode: 'cancel' }); }}>Cancel</button>
+                          </div>))}
+                      </div>
+                      {editing?.id === c.id && (
+                        <ClaimEditor key={`${c.id}-${editing.mode}`} inviteId={id} code={code} claimant={c} mode={editing.mode} errorText={errorText}
+                          onClose={() => setEditing(null)}
+                          onDone={(m) => { setEditing(null); setNotice(m); setDone(null); void load(); }} />)}
+                    </li>))}
+                </ol>)}
+            </div>
+          )}
+
+          {state === 'ready' && inv && inv.history.length > 0 && (
+            <details className="card !p-0">
+              <summary className="cursor-pointer px-5 py-4 font-display text-2xl text-ivory">History ({inv.history.length})</summary>
+              <div className="border-t border-line"><PublicHistory entries={inv.history} /></div>
+            </details>
+          )}
+        </div>
+    </>
+  );
+}
