@@ -56,6 +56,7 @@ export interface PublicHistoryEntry {
 export interface HistoryEntry {
   id: string; reservation_id: string | null; invitation_id: string | null; action: HistoryAction;
   actor_name: string; attendee_name: string | null; changes: Record<string, Partial<FromTo>>; created_at: string;
+  via?: 'link' | 'admin'; admin_email?: string | null;
 }
 export interface CheckinResult {
   result: 'admitted' | 'already_used' | 'revoked' | 'invalid';

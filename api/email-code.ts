@@ -8,7 +8,7 @@ const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 /**
  * Public. Emails a 6-digit verification code (valid 10 minutes).
- * Rate limited per email (1 a minute, 5 an hour) and per IP (20 an hour).
+ * Rate limited per email (1 a minute, 5 an hour), per IP (20 an hour) and overall (200 an hour, protects the Gmail quota).
  * Always answers the same way whether or not the email has an RSVP, so it cannot be used to look people up.
  */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -24,11 +24,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const ipHash = ip ? sha256(`ip:${ip}`) : null;
   const since = (ms: number) => new Date(Date.now() - ms).toISOString();
 
-  const [{ count: lastMinute }, { count: lastHour }, ipCount] = await Promise.all([
+  const [{ count: lastMinute }, { count: lastHour }, ipCount, { count: allHour }] = await Promise.all([
     db.from('email_codes').select('id', { count: 'exact', head: true }).eq('email', email).gte('created_at', since(60_000)),
     db.from('email_codes').select('id', { count: 'exact', head: true }).eq('email', email).gte('created_at', since(3_600_000)),
     ipHash ? db.from('email_codes').select('id', { count: 'exact', head: true }).eq('ip_hash', ipHash).gte('created_at', since(3_600_000)) : Promise.resolve({ count: 0 }),
+    db.from('email_codes').select('id', { count: 'exact', head: true }).gte('created_at', since(3_600_000)),
   ]);
+  if ((allHour ?? 0) >= 200) return res.status(429).json({ error: 'We are sending a lot of codes right now. Please try again in a few minutes.' });
   if ((lastMinute ?? 0) > 0) return res.status(429).json({ error: 'A code was just sent. Please wait a minute before asking for another.' });
   if ((lastHour ?? 0) >= 5 || (ipCount.count ?? 0) >= 20) return res.status(429).json({ error: 'Too many codes requested. Please try again in an hour.' });
 

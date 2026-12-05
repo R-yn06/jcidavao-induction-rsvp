@@ -38,7 +38,8 @@ export function eventWhen(startsAt: string | null) {
     : 'To be announced';
 }
 
-export async function sendMail(opts: { to: string; subject: string; html: string; attachments?: nodemailer.SendMailOptions['attachments'] }) {
+export interface MailAttachment { filename: string; content: Buffer; cid?: string; contentType?: string }
+export async function sendMail(opts: { to: string; subject: string; html: string; attachments?: MailAttachment[] }) {
   const port = Number(process.env.SMTP_PORT ?? 465);
   const transport = nodemailer.createTransport({
     host: process.env.SMTP_HOST ?? 'smtp.gmail.com', port, secure: port === 465,

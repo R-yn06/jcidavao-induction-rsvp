@@ -1,6 +1,7 @@
 import QRCode from 'qrcode';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import AdminTravelEditor from '../../components/AdminTravelEditor';
 import { AdminHistory } from '../../components/ClaimHistory';
 import { approveReservation } from '../../lib/api';
 import { categoryLabel } from '../../lib/categories';
@@ -99,7 +100,7 @@ export default function ReservationDetail() {
           {r.mobile && <div><dt className="text-xs text-muted">Mobile</dt><dd className="font-semibold"><a className="underline" href={`tel:${r.mobile.replace(/[^0-9+]/g, '')}`}>{r.mobile}</a></dd></div>}
           {r.messenger && <div><dt className="text-xs text-muted">Messenger</dt><dd className="break-all"><a className="text-jci underline" href={r.messenger} target="_blank" rel="noopener noreferrer">{r.messenger}</a></dd></div>}
           <div><dt className="text-xs text-muted">Source</dt><dd>{r.invitation_id && !r.invitations?.is_public ? <><Link className="text-jci underline" to={`/admin/invitations/${r.invitation_id}`}>{r.invitations?.group_name}</Link> · {categoryLabel(r.category)}</>
-            : <>Public RSVP{r.invitation_id && <> · <Link className="text-jci underline" to={`/admin/invitations/${r.invitation_id}`}>travel &amp; history</Link></>}</>}</dd></div>
+            : <>Public RSVP</>}</dd></div>
           <div><dt className="text-xs text-muted">Submitted</dt><dd>{fmtStamp(r.created_at)}</dd></div>
           {r.reviewed_at && <div><dt className="text-xs text-muted">Reviewed</dt><dd>{fmtStamp(r.reviewed_at)}</dd></div>}
           {r.status === 'approved' && <div><dt className="text-xs text-muted">Ticket email</dt>
@@ -125,6 +126,15 @@ export default function ReservationDetail() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {tickets.map((t) => <TicketCard key={t.id} t={t} reload={load} />)}
           </div>
+        </section>)}
+
+      {r.invitation_id && (r.status === 'pending' || r.status === 'approved') && (
+        <section className="space-y-3">
+          <div>
+            <h2 className="text-lg">Travel</h2>
+            {!r.invitations?.is_public && <p className="text-sm text-muted">Shared with everyone on the {r.invitations?.group_name} invitation. Changes here also appear on its invitation page.</p>}
+          </div>
+          <AdminTravelEditor invitationId={r.invitation_id} />
         </section>)}
 
       {history.length > 0 && (

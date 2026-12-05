@@ -16,7 +16,7 @@ The dashboard shows reserved, left, pending, approved and checked-in counts. You
 ## Setup
 
 ### 1. Supabase
-1. Create a project. In the SQL editor run the files in `supabase/migrations/` in order (`0001` to `0009`), or push them with `supabase db push --db-url "$DB_URL"`.
+1. Create a project. In the SQL editor run the files in `supabase/migrations/` in order (`0001` to `0010`), or push them with `supabase db push --db-url "$DB_URL"`.
 2. Authentication > Users > **Add user** (email + password, tick auto-confirm). Copy the user's UUID.
 3. Make them an admin:
    ```sql
@@ -70,10 +70,13 @@ Website copy (program, board names and photos, The Quill articles, FAQs, dress c
 - Airport, airline/airport suggestions and the hospitality contact line are in `TRAVEL` in `src/content/site.ts`.
 
 ## Security notes
-- Browsers can only read or write through RLS and `security definer` functions. Anonymous visitors can only read public event info and submit an RSVP; the RSVP function validates input and checks capacity under a row lock.
-- Approval runs only in `/api/approve`: it verifies the caller's Supabase session, checks the `admins` table, then uses the service role key.
-- Ticket codes are random 128-bit values and each works once.
-- The public form has a honeypot field but no CAPTCHA. If spam RSVPs appear, add Cloudflare Turnstile.
+- **Database:** every table has Row Level Security. Signed-out visitors have no table access and can only call the public functions (each needs an invitation link's secret code or a verified-email session). Admin functions check the `admins` table and are refused to signed-out visitors. Run `supabase/snippets/security-audit.sql` to verify on the live database.
+- **Secrets:** the service role key and Gmail password are only used by the Vercel functions in `/api` and never reach the browser. Only `VITE_` variables are public.
+- **Admin access:** in Supabase > Authentication > Sign In / Providers, turn **off** "Allow new users to sign up", so only accounts you create can sign in. Consider enabling MFA for admin accounts.
+- **Admin travel edits** appear to guests as "JCI Davao"; the admin's email is kept for the admin history only.
+- **Browser protection:** `vercel.json` sends a strict Content Security Policy (only this site's scripts; data only to Supabase), clickjacking protection, HSTS, a referrer policy and a permissions policy (camera for this site only).
+- **Email:** verification codes expire in 10 minutes, lock after 5 wrong tries, and are rate limited per email, per IP and overall. Responses do not reveal whether an email has an RSVP.
+- **Links:** invitation codes and session tokens are 256-bit random values. Invitation links keep the code after `#`, which browsers never send to other sites.
 
 ## Placeholders to fill in
 Event date, time and venue are not set. Edit them in **Dashboard > Event settings**.

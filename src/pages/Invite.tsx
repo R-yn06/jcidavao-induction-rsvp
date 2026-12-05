@@ -1,12 +1,13 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import ChapterSelect, { LockedChapter } from '../components/ChapterSelect';
 import ClaimEditor from '../components/ClaimEditor';
-import Travel, { travelStatus } from '../components/invite/Travel';
+import Travel, { linkTravelApi, travelStatus } from '../components/invite/Travel';
 import { PublicHistory } from '../components/ClaimHistory';
 import { CallMarks, Ornament } from '../components/site/ui';
 import { categoryLabel } from '../lib/categories';
 import { fmtDate, fmtStamp, fmtTime } from '../lib/format';
 import { RSVP_PATH } from '../config';
+import { inviteErrorText as errorText } from '../lib/inviteErrors';
 import { regionName } from '../lib/regions';
 import { configured, supabase } from '../lib/supabase';
 import type { PublicInvitation } from '../lib/types';
@@ -16,34 +17,6 @@ function readHash() {
   return { id: p.get('invitation') ?? '', code: p.get('code') ?? '' };
 }
 
-const ERRORS: Record<string, string> = {
-  invalid_name: 'Please enter your full name.',
-  invalid_position: 'Please enter your position.',
-  invalid_chapter: 'Please enter your chapter.',
-  invalid_mobile: 'Please enter a valid mobile number, e.g. 0917 123 4567.',
-  invalid_email: 'Please enter a valid email address.',
-  invalid_messenger: 'The Messenger link should start with https://, e.g. https://m.me/yourname.',
-  already_claimed: 'This email has already claimed a slot on this invitation.',
-  invitation_full: 'All slots on this invitation have been claimed.',
-  invitation_closed: 'This invitation is no longer active.',
-  invalid_invitation: 'This invitation link is not valid.',
-  invalid_editor: 'Please enter your name for the edit history.',
-  already_checked_in: 'This attendee has already checked in, so the slot can no longer be changed. Please contact JCI Davao.',
-  claim_closed: 'This slot was already cancelled or declined.',
-  claim_not_found: 'This slot could not be found. Refresh the page and try again.',
-  invalid_flight_no: 'Please enter a flight number like PR 2813 or 5J 595.',
-  invalid_date: 'Please check the date.',
-  invalid_stay_dates: 'Check-out must be on or after check-in.',
-  invalid_stay_name: 'Please enter the hotel or place of stay.',
-  invalid_address: 'Please enter the address.',
-  invalid_map_url: 'The location pin should be a link starting with https://.',
-  invalid_passengers: 'One of the selected attendees is no longer on this invitation. Refresh and try again.',
-  invalid_guests: 'One of the selected attendees is no longer on this invitation. Refresh and try again.',
-  no_people: 'Choose at least one attendee.',
-  flight_not_found: 'This flight was already removed. Refresh the page.',
-  stay_not_found: 'This accommodation was already removed. Refresh the page.',
-};
-const errorText = (raw: string) => Object.entries(ERRORS).find(([k]) => raw.includes(k))?.[1] ?? 'Something went wrong. Please try again.';
 
 export default function Invite() {
   const { id, code } = useMemo(readHash, []);
@@ -215,7 +188,7 @@ export default function Invite() {
             </div>
           )}
 
-          {state === 'ready' && inv && inv.travel && <Travel inv={inv} inviteId={id} code={code} onChanged={() => void load()} errorText={errorText} />}
+          {state === 'ready' && inv && inv.travel && <Travel inv={inv} api={linkTravelApi(id, code)} onChanged={() => void load()} errorText={errorText} />}
 
           {state === 'ready' && inv && inv.history.length > 0 && (
             <details className="card !p-0">

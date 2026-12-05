@@ -4,13 +4,18 @@ import { useEffect, useRef } from 'react';
  * Full-page animated mountain topography (brand "topographic pattern").
  *
  * A smooth height field (rolling peaks and valleys) slowly drifts and morphs; its contour lines are
- * traced every frame with marching squares, so the map flows continuously. A click or tap sends a
- * ripple through the terrain from that point. Pauses when the tab is hidden.
+ * traced every frame with marching squares, so the map flows continuously. A click or a tap (not a scroll)
+ * sends a gentle ripple through the terrain from that point. Pauses when the tab is hidden.
  */
 interface Ripple { x: number; y: number; t0: number }
 
-const RIPPLE_SPEED = 0.38;  // px per ms
-const RIPPLE_LIFE = 3000;   // ms
+// Touch screens get slower, softer, longer ripples; scrolling never starts one.
+const TOUCH = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+const RIPPLE_SPEED = TOUCH ? 0.16 : 0.3;   // px per ms
+const RIPPLE_LIFE = TOUCH ? 4500 : 3200;   // ms
+const RIPPLE_AMP = TOUCH ? 0.18 : 0.28;    // height added at the wave crest
+const TAP_SLOP = 10;                        // px a finger may move and still count as a tap
+const TAP_TIME = 450;                       // ms
 const LEVELS = 15;          // contour lines per map
 const FLOW = { x: 9, y: -4 }; // px per second the terrain drifts
 
@@ -40,7 +45,12 @@ export default function TopoField() {
 
     function resize() {
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      w = window.innerWidth; h = window.innerHeight;
+      const nw = window.innerWidth, nh = window.innerHeight;
+      // Phones change the height while scrolling (address bar); keep the tallest size instead of redrawing.
+      const sameWidth = nw === w;
+      if (sameWidth && nh <= h) return;
+      h = sameWidth ? Math.max(nh, h) : nh;
+      w = nw;
       canvas!.width = Math.round(w * dpr); canvas!.height = Math.round(h * dpr);
       canvas!.style.width = `${w}px`; canvas!.style.height = `${h}px`;
       ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -61,7 +71,7 @@ export default function TopoField() {
             const age = now - r.t0, d = Math.hypot(x - r.x, y - r.y) - age * RIPPLE_SPEED;
             if (d > -180 && d < 180) {
               const fade = 1 - age / RIPPLE_LIFE;
-              v += 0.32 * fade * fade * Math.exp(-(d * d) / 5000) * Math.cos(d / 30);
+              v += RIPPLE_AMP * fade * fade * Math.exp(-(d * d) / 5000) * Math.cos(d / 30);
             }
           }
           field[j * cols + i] = v;
@@ -124,10 +134,25 @@ export default function TopoField() {
       if (now - last >= 32) { last = now; draw(now); }
       if (running) raf = requestAnimationFrame(loop);
     }
-    function onPointer(e: PointerEvent) {
-      ripples.push({ x: e.clientX, y: e.clientY, t0: performance.now() });
-      if (ripples.length > 5) ripples.shift();
+    // A ripple starts on a tap or click: pointer goes down and up without moving. Scrolls are ignored.
+    let down: { id: number; x: number; y: number; t: number } | null = null;
+    const typing = (t: EventTarget | null) => t instanceof Element && !!t.closest('input, textarea, select, [contenteditable="true"]');
+    function onDown(e: PointerEvent) {
+      down = e.isPrimary && !typing(e.target) ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() } : null;
     }
+    function onMove(e: PointerEvent) {
+      if (down && e.pointerId === down.id && Math.hypot(e.clientX - down.x, e.clientY - down.y) > TAP_SLOP) down = null;
+    }
+    function onUp(e: PointerEvent) {
+      if (!down || e.pointerId !== down.id) return;
+      const tap = Math.hypot(e.clientX - down.x, e.clientY - down.y) <= TAP_SLOP && performance.now() - down.t <= TAP_TIME;
+      down = null;
+      if (!tap) return;
+      ripples.push({ x: e.clientX, y: e.clientY, t0: performance.now() });
+      if (ripples.length > 4) ripples.shift();
+      canvas!.dataset.ripples = String(Number(canvas!.dataset.ripples ?? 0) + 1);   // for tests
+    }
+    const onCancel = () => { down = null; };   // the browser took over the gesture (scroll / zoom)
     function onVisibility() {
       running = !document.hidden;
       cancelAnimationFrame(raf);
@@ -136,13 +161,21 @@ export default function TopoField() {
 
     resize();
     window.addEventListener('resize', resize);
-    window.addEventListener('pointerdown', onPointer, { passive: true });
+    window.addEventListener('pointerdown', onDown, { passive: true });
+    window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('pointerup', onUp, { passive: true });
+    window.addEventListener('pointercancel', onCancel, { passive: true });
+    window.addEventListener('scroll', onCancel, { passive: true });
     document.addEventListener('visibilitychange', onVisibility);
     raf = requestAnimationFrame(loop);
     return () => {
       running = false; cancelAnimationFrame(raf);
       window.removeEventListener('resize', resize);
-      window.removeEventListener('pointerdown', onPointer);
+      window.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
+      window.removeEventListener('scroll', onCancel);
       document.removeEventListener('visibilitychange', onVisibility);
     };
   }, []);

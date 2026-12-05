@@ -83,7 +83,8 @@ export function AdminHistory({ entries, showAttendee = false }: { entries: Histo
             </span>
             <span className="text-xs text-muted">{fmtStamp(h.created_at)}</span>
           </div>
-          <div className="text-xs text-muted">By: <span className="text-ink">{h.actor_name}</span> (via invitation link)</div>
+          <div className="text-xs text-muted">By: <span className="text-ink">{h.actor_name}</span>{' '}
+            {h.via === 'admin' ? <>(admin{h.admin_email ? ` · ${h.admin_email}` : ''})</> : '(via invitation link)'}</div>
           <Changes changes={h.changes} />
         </li>))}
     </ol>

@@ -7,6 +7,46 @@ import { fmtClock, fmtDay, mapsSearch, nights, trackUrl } from '../../lib/travel
 import type { PublicClaimant, PublicFlight, PublicInvitation, PublicStay } from '../../lib/types';
 
 type Direction = 'arrival' | 'departure';
+
+export interface FlightInput { flight: string | null; direction: Direction; airline: string; flightNo: string; airport: string; date: string; time: string | null; notes: string; people: string[] }
+export interface StayInput { stay: string | null; name: string; address: string; mapUrl: string; checkIn: string | null; checkOut: string | null; notes: string; people: string[] }
+/** How travel changes are saved: through an invitation link (guests) or as an admin. Each call returns an error message, or null. */
+export interface TravelApi {
+  admin: boolean;
+  saveFlight(f: FlightInput, editor: string): Promise<string | null>;
+  deleteFlight(id: string, editor: string): Promise<string | null>;
+  saveStay(s: StayInput, editor: string): Promise<string | null>;
+  deleteStay(id: string, editor: string): Promise<string | null>;
+}
+const err = (e: { message: string } | null) => (e ? e.message : null);
+
+export function linkTravelApi(inviteId: string, code: string): TravelApi {
+  return {
+    admin: false,
+    saveFlight: async (f, editor) => err((await supabase.rpc('save_invitation_flight', {
+      p_id: inviteId, p_code: code, p_flight: f.flight, p_editor: editor, p_direction: f.direction, p_airline: f.airline, p_flight_no: f.flightNo,
+      p_airport: f.airport, p_date: f.date, p_time: f.time, p_notes: f.notes, p_passengers: f.people })).error),
+    deleteFlight: async (id, editor) => err((await supabase.rpc('delete_invitation_flight', { p_id: inviteId, p_code: code, p_flight: id, p_editor: editor })).error),
+    saveStay: async (x, editor) => err((await supabase.rpc('save_invitation_stay', {
+      p_id: inviteId, p_code: code, p_stay: x.stay, p_editor: editor, p_name: x.name, p_address: x.address, p_map_url: x.mapUrl,
+      p_check_in: x.checkIn, p_check_out: x.checkOut, p_notes: x.notes, p_guests: x.people })).error),
+    deleteStay: async (id, editor) => err((await supabase.rpc('delete_invitation_stay', { p_id: inviteId, p_code: code, p_stay: id, p_editor: editor })).error),
+  };
+}
+
+export function adminTravelApi(invitationId: string): TravelApi {
+  return {
+    admin: true,
+    saveFlight: async (f) => err((await supabase.rpc('admin_save_flight', {
+      p_invitation: invitationId, p_flight: f.flight, p_direction: f.direction, p_airline: f.airline, p_flight_no: f.flightNo,
+      p_airport: f.airport, p_date: f.date, p_time: f.time, p_notes: f.notes, p_passengers: f.people })).error),
+    deleteFlight: async (id) => err((await supabase.rpc('admin_delete_flight', { p_invitation: invitationId, p_flight: id })).error),
+    saveStay: async (x) => err((await supabase.rpc('admin_save_stay', {
+      p_invitation: invitationId, p_stay: x.stay, p_name: x.name, p_address: x.address, p_map_url: x.mapUrl,
+      p_check_in: x.checkIn, p_check_out: x.checkOut, p_notes: x.notes, p_guests: x.people })).error),
+    deleteStay: async (id) => err((await supabase.rpc('admin_delete_stay', { p_invitation: invitationId, p_stay: id })).error),
+  };
+}
 type Editing = { kind: 'flight'; direction: Direction; flight?: PublicFlight } | { kind: 'stay'; stay?: PublicStay } | null;
 
 const SUB = 'font-label text-[0.62rem] font-semibold uppercase tracking-[0.28em] text-teal';
@@ -54,7 +94,8 @@ function PeoplePicker({ claimants, selected, setSelected, label }: {
   );
 }
 
-function EditorField({ id }: { id: string }) {
+function EditorField({ id, admin }: { id: string; admin: boolean }) {
+  if (admin) return <p className="text-xs text-muted">Saved as <span className="text-ivory">JCI Davao</span>; your admin email is recorded in the admin history.</p>;
   return (
     <div>
       <label className="label" htmlFor={id}>Your name <span className="font-normal normal-case tracking-normal text-muted">(shown in the history)</span></label>
@@ -69,8 +110,8 @@ function uncovered(claimants: PublicClaimant[], covered: Set<string>) {
   return new Set(rest.length ? rest : claimants.map((c) => c.id));
 }
 
-function FlightForm({ inviteId, code, direction, flight, claimants, covered, minDate, onDone, onCancel, errorText }: {
-  inviteId: string; code: string; direction: Direction; flight?: PublicFlight; claimants: PublicClaimant[]; covered: Set<string>;
+function FlightForm({ api, direction, flight, claimants, covered, minDate, onDone, onCancel, errorText }: {
+  api: TravelApi; direction: Direction; flight?: PublicFlight; claimants: PublicClaimant[]; covered: Set<string>;
   minDate: string; onDone: (msg: string) => void; onCancel: () => void; errorText: (raw: string) => string;
 }) {
   const [people, setPeople] = useState<Set<string>>(() => (flight ? new Set(flight.people) : uncovered(claimants, covered)));
@@ -83,23 +124,22 @@ function FlightForm({ inviteId, code, direction, flight, claimants, covered, min
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     if (people.size === 0) { setError('Choose at least one attendee on this flight.'); return; }
-    const editor = String(f.get('editor')).trim();
-    saveEditorName(editor);
+    const editor = String(f.get('editor') ?? '').trim();
+    if (!api.admin) saveEditorName(editor);
     setBusy(true); setError('');
-    const { error: err } = await supabase.rpc('save_invitation_flight', {
-      p_id: inviteId, p_code: code, p_flight: flight?.id ?? null, p_editor: editor, p_direction: direction,
-      p_airline: String(f.get('airline')), p_flight_no: String(f.get('flight_no')), p_airport: String(f.get('airport')),
-      p_date: String(f.get('date')), p_time: String(f.get('time')) || null, p_notes: String(f.get('notes')), p_passengers: [...people],
-    });
+    const msg = await api.saveFlight({
+      flight: flight?.id ?? null, direction, airline: String(f.get('airline')), flightNo: String(f.get('flight_no')),
+      airport: String(f.get('airport')), date: String(f.get('date')), time: String(f.get('time')) || null, notes: String(f.get('notes')), people: [...people],
+    }, editor);
     setBusy(false);
-    if (err) { setError(errorText(err.message)); return; }
+    if (msg) { setError(errorText(msg)); return; }
     onDone(flight ? 'Flight updated. Thank you!' : `${arrival ? 'Arrival' : 'Departure'} flight saved. Thank you!`);
   }
 
   return (
     <form onSubmit={submit} className="card deco-frame mt-4 space-y-5 !p-6">
       <p className="eyebrow">{flight ? 'Edit' : 'Add'} {arrival ? 'arrival' : 'departure'} flight</p>
-      <EditorField id={`ed-${fid}`} />
+      <EditorField id={`ed-${fid}`} admin={api.admin} />
       <div className="grid gap-4 sm:grid-cols-2">
         <div><label className="label" htmlFor={`al-${fid}`}>Airline</label>
           <input id={`al-${fid}`} name="airline" className="input" list="airlines" maxLength={80} defaultValue={flight?.airline ?? ''} placeholder="e.g. Philippine Airlines" /></div>
@@ -125,8 +165,8 @@ function FlightForm({ inviteId, code, direction, flight, claimants, covered, min
   );
 }
 
-function StayForm({ inviteId, code, stay, claimants, covered, minDate, onDone, onCancel, errorText }: {
-  inviteId: string; code: string; stay?: PublicStay; claimants: PublicClaimant[]; covered: Set<string>; minDate: string;
+function StayForm({ api, stay, claimants, covered, minDate, onDone, onCancel, errorText }: {
+  api: TravelApi; stay?: PublicStay; claimants: PublicClaimant[]; covered: Set<string>; minDate: string;
   onDone: (msg: string) => void; onCancel: () => void; errorText: (raw: string) => string;
 }) {
   const [people, setPeople] = useState<Set<string>>(() => (stay ? new Set(stay.people) : uncovered(claimants, covered)));
@@ -138,24 +178,22 @@ function StayForm({ inviteId, code, stay, claimants, covered, minDate, onDone, o
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     if (people.size === 0) { setError('Choose at least one attendee staying here.'); return; }
-    const editor = String(f.get('editor')).trim();
-    saveEditorName(editor);
+    const editor = String(f.get('editor') ?? '').trim();
+    if (!api.admin) saveEditorName(editor);
     setBusy(true); setError('');
-    const { error: err } = await supabase.rpc('save_invitation_stay', {
-      p_id: inviteId, p_code: code, p_stay: stay?.id ?? null, p_editor: editor,
-      p_name: String(f.get('name')), p_address: String(f.get('address')), p_map_url: String(f.get('map_url')),
-      p_check_in: String(f.get('check_in')) || null, p_check_out: String(f.get('check_out')) || null,
-      p_notes: String(f.get('notes')), p_guests: [...people],
-    });
+    const msg = await api.saveStay({
+      stay: stay?.id ?? null, name: String(f.get('name')), address: String(f.get('address')), mapUrl: String(f.get('map_url')),
+      checkIn: String(f.get('check_in')) || null, checkOut: String(f.get('check_out')) || null, notes: String(f.get('notes')), people: [...people],
+    }, editor);
     setBusy(false);
-    if (err) { setError(errorText(err.message)); return; }
+    if (msg) { setError(errorText(msg)); return; }
     onDone(stay ? 'Accommodation updated. Thank you!' : 'Accommodation saved. Thank you!');
   }
 
   return (
     <form onSubmit={submit} className="card deco-frame mt-4 space-y-5 !p-6">
       <p className="eyebrow">{stay ? 'Edit' : 'Add'} accommodation</p>
-      <EditorField id={`ed-${sid}`} />
+      <EditorField id={`ed-${sid}`} admin={api.admin} />
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2"><label className="label" htmlFor={`sn-${sid}`}>Hotel or place of stay</label>
           <input id={`sn-${sid}`} name="name" className="input" required minLength={2} maxLength={160} defaultValue={stay?.name ?? ''} placeholder="e.g. Marco Polo Davao, or a relative's home" /></div>
@@ -273,12 +311,12 @@ function Coverage({ label, covered, total }: { label: string; covered: number; t
 }
 
 /** Travel and accommodation for invitations from outside Davao Region. */
-export default function Travel({ inv, inviteId, code, onChanged, errorText }: {
-  inv: PublicInvitation; inviteId: string; code: string; onChanged: () => void; errorText: (raw: string) => string;
+export default function Travel({ inv, api, onChanged, errorText }: {
+  inv: PublicInvitation; api: TravelApi; onChanged: () => void; errorText: (raw: string) => string;
 }) {
   const [editing, setEditing] = useState<Editing>(null);
   const [notice, setNotice] = useState('');
-  const open = inv.status === 'active';
+  const open = api.admin || inv.status === 'active';
   const claimants = inv.claimants;
   const arrivals = inv.flights.filter((f) => f.direction === 'arrival');
   const departures = inv.flights.filter((f) => f.direction === 'departure');
@@ -292,17 +330,21 @@ export default function Travel({ inv, inviteId, code, onChanged, errorText }: {
   function done(msg: string) { setEditing(null); setNotice(msg); onChanged(); }
 
   async function remove(kind: 'flight' | 'stay', id: string, label: string) {
-    const editor = window.prompt(`Remove ${label}? Enter your name for the history:`, getEditorName());
-    if (!editor || editor.trim().length < 2) return;
-    saveEditorName(editor);
-    const { error } = kind === 'flight'
-      ? await supabase.rpc('delete_invitation_flight', { p_id: inviteId, p_code: code, p_flight: id, p_editor: editor.trim() })
-      : await supabase.rpc('delete_invitation_stay', { p_id: inviteId, p_code: code, p_stay: id, p_editor: editor.trim() });
-    if (error) { setNotice(errorText(error.message)); return; }
+    let editor = 'admin';
+    if (api.admin) {
+      if (!window.confirm(`Remove ${label}?`)) return;
+    } else {
+      const typed = window.prompt(`Remove ${label}? Enter your name for the history:`, getEditorName());
+      if (!typed || typed.trim().length < 2) return;
+      editor = typed.trim();
+      saveEditorName(editor);
+    }
+    const msg = kind === 'flight' ? await api.deleteFlight(id, editor) : await api.deleteStay(id, editor);
+    if (msg) { setNotice(errorText(msg)); return; }
     done(`${label} removed.`);
   }
 
-  const shared = { inviteId, code, claimants, minDate, errorText, onDone: done, onCancel: () => setEditing(null) };
+  const shared = { api, claimants, minDate, errorText, onDone: done, onCancel: () => setEditing(null) };
   const canAdd = open && claimants.length > 0;
 
   return (
@@ -310,18 +352,28 @@ export default function Travel({ inv, inviteId, code, onChanged, errorText }: {
       <datalist id="airlines">{TRAVEL.airlines.map((a) => <option key={a} value={a} />)}</datalist>
       <datalist id="airports">{TRAVEL.airports.map((a) => <option key={a} value={a} />)}</datalist>
 
-      <div className="text-center">
-        <p className="eyebrow">Travel &amp; stay</p>
-        <h2 className="mt-4 text-2xl font-extralight uppercase tracking-[0.18em] text-ivory sm:text-3xl">Your journey to Davao</h2>
-        <p className="mx-auto mt-5 max-w-xl font-serif text-xl italic leading-snug text-ivory/85">{TRAVEL.welcome}</p>
-        <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-muted">
-          Add your flights and where you will stay. One entry can cover everyone on the same flight or at the same hotel; add more if your group is split.
-          Anyone with this link can update these details at any time.
-        </p>
-      </div>
+      {api.admin ? (
+        <div className="text-center">
+          <p className="eyebrow">Travel &amp; stay · admin</p>
+          <h2 className="mt-4 text-xl font-extralight uppercase tracking-[0.18em] text-ivory sm:text-2xl">Flights and accommodation</h2>
+          <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-muted">
+            This is what guests see on their page. Your changes show as “JCI Davao” in their history.
+          </p>
+        </div>
+      ) : (
+        <div className="text-center">
+          <p className="eyebrow">Travel &amp; stay</p>
+          <h2 className="mt-4 text-2xl font-extralight uppercase tracking-[0.18em] text-ivory sm:text-3xl">Your journey to Davao</h2>
+          <p className="mx-auto mt-5 max-w-xl font-serif text-xl italic leading-snug text-ivory/85">{TRAVEL.welcome}</p>
+          <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-muted">
+            Add your flights and where you will stay. One entry can cover everyone on the same flight or at the same hotel; add more if your group is split.
+            Anyone with this link can update these details at any time.
+          </p>
+        </div>
+      )}
 
       {claimants.length === 0 ? (
-        <p className="text-center text-sm text-muted">Claim your slots first. Flights and accommodation can then be added here for each attendee.</p>
+        <p className="text-center text-sm text-muted">{api.admin ? 'No active attendees on this invitation yet, so there is no one to assign to a flight or stay.' : 'Claim your slots first. Flights and accommodation can then be added here for each attendee.'}</p>
       ) : (
         <div className="grid grid-cols-3 gap-3">
           <Coverage label="Arrivals" covered={cover.arrival.size} total={claimants.length} />
@@ -360,7 +412,7 @@ export default function Travel({ inv, inviteId, code, onChanged, errorText }: {
         {editing?.kind === 'stay' && !editing.stay && <StayForm {...shared} covered={cover.stay} />}
       </Section>
 
-      {TRAVEL.contact && <p className="border-t border-line pt-6 text-center text-sm text-muted">Need help with your trip? {TRAVEL.contact}</p>}
+      {!api.admin && TRAVEL.contact && <p className="border-t border-line pt-6 text-center text-sm text-muted">Need help with your trip? {TRAVEL.contact}</p>}
     </div>
   );
 }
