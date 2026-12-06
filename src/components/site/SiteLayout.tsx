@@ -105,6 +105,7 @@ function Footer() {
         </div>
         <div className="mt-12 flex flex-col items-center gap-3 border-t border-ivory/10 pt-8 text-center text-xs text-muted sm:flex-row sm:justify-between">
           <span>© {SITE.year} {SITE.org}. A Local Organization of JCI Philippines.</span>
+          <a className="hover:text-teal" href="https://ryanpierre.me" target="_blank" rel="noopener noreferrer">Developed by: ryanpierre.me</a>
           <span className="font-label tracking-[0.3em] text-teal">{SITE.yearRoman}</span>
         </div>
       </div>
