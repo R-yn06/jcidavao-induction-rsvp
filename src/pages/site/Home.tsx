@@ -44,11 +44,13 @@ function Hero() {
             <span className="mb-4 block font-label text-sm font-semibold tracking-[0.5em] text-teal sm:text-base">79th</span>
             Induction
             <span className="my-3 block font-serif text-2xl font-normal normal-case italic tracking-normal text-teal sm:text-4xl">and</span>
-            Turnover
+            Turnover Ceremony
           </h1>
+        
         </Reveal>
         <Reveal delay={260}>
-          <p className="mt-6 font-label text-xs font-medium uppercase tracking-[0.55em] text-ivory/75 sm:text-sm">Ceremonies · {SITE.yearRoman}</p>
+          {/* <p className="mt-6 font-label text-xs font-medium uppercase tracking-[0.55em] text-ivory/75 sm:text-sm"> CEREMONIES</p> */}
+          <p className="mt-6 font-label text-xs font-medium uppercase tracking-[0.55em] text-ivory/75 sm:text-sm"> · {SITE.yearRoman} ·</p>
           <Ornament className="mt-8" />
         </Reveal>
         <Reveal delay={340}>
