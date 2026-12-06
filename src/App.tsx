@@ -13,6 +13,7 @@ import TravelBoard from './pages/admin/Travel';
 import Invite from './pages/Invite';
 import Board from './pages/site/Board';
 import EventDetails from './pages/site/EventDetails';
+import ExploreDavao from './pages/site/ExploreDavao';
 import Home from './pages/site/Home';
 import Program from './pages/site/Program';
 import Quill from './pages/site/Quill';
@@ -30,6 +31,7 @@ export default function App() {
             <Route path="/program" element={<Program />} />
             <Route path="/board" element={<Board />} />
             <Route path="/quill" element={<Quill />} />
+            <Route path="/explore-davao" element={<ExploreDavao />} />
             <Route path="/rsvp" element={<Rsvp />} />
           </>
         ) : (

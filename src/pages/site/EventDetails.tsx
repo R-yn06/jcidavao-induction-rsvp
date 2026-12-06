@@ -64,6 +64,30 @@ export default function EventDetails() {
               </Reveal>
             </div>
           </div>
+          <Reveal delay={300} className="card mt-6 !p-0 overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-4 p-8 sm:p-10">
+              <div>
+                <p className="eyebrow">Venue</p>
+                <h2 className="mt-3 font-display text-xl font-medium text-ivory">Arcadia Active Lifestyle Center</h2>
+              </div>
+              <a
+                className="btn btn-ghost"
+                href="https://www.google.com/maps/search/?api=1&query=Arcadia%20Active%20Lifestyle%20Center%2C%20Davao%20City%2C%20Philippines"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Open in Google Maps
+              </a>
+            </div>
+            <iframe
+              className="block h-[22rem] w-full border-0 sm:h-[26rem]"
+              title="Google Maps location for Arcadia Active Lifestyle Center"
+              src="https://maps.google.com/maps?q=Arcadia+Active+Lifestyle+Center+Davao+City%2C+Philippines&output=embed"
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
+              allowFullScreen
+            />
+          </Reveal>
         </div>
       </section>
 

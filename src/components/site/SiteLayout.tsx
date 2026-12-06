@@ -12,6 +12,7 @@ export const NAV = [
   { to: '/program', label: 'Program' },
   { to: '/board', label: 'Board 2027' },
   { to: '/quill', label: 'The Quill' },
+  { to: '/explore-davao', label: 'Explore Davao' },
 ];
 
 function Header() {
