@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import Attire from '../../components/site/Attire';
 import { Countdown, PageHero, Reveal, SectionTitle } from '../../components/site/ui';
 import { RSVP_PATH } from '../../config';
 import { ABOUT, FAQS, SITE, TBA } from '../../content/site';
@@ -17,11 +18,11 @@ function calendarLink(title: string, startsAt: string, venue: string | null) {
 export default function EventDetails() {
   const { ev } = useEvent();
   const title = `${SITE.org} ${SITE.eventName} ${SITE.year}`;
-  const details: [string, string][] = [
+  const details: [string, string | JSX.Element][] = [
     ['Date', ev?.starts_at ? fmtDate(ev.starts_at)! : TBA],
     ['Time', ev?.starts_at ? fmtTime(ev.starts_at)! : TBA],
     ['Venue', ev?.venue || TBA],
-    ['Attire', SITE.dressCode],
+    ['Attire', <Attire align="left" />],
     ['Arrival', SITE.arrival],
     ['Admission', 'By approved RSVP. One QR ticket per guest.'],
   ];

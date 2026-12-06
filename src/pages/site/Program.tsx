@@ -4,6 +4,22 @@ import { RSVP_PATH } from '../../config';
 import { PROGRAM, TBA } from '../../content/site';
 
 export default function Program() {
+  if (!PROGRAM.announced) {
+    return (
+      <>
+        <PageHero eyebrow="Order of the Evening" title="Program Flow" />
+        <section className="px-5 pb-20 pt-4">
+          <Reveal className="card deco-frame mx-auto max-w-2xl !p-10 text-center sm:!p-14">
+            <p className="eyebrow">Program</p>
+            <h2 className="mt-5 text-2xl font-extralight uppercase tracking-[0.2em] text-ivory sm:text-3xl">To be announced</h2>
+            <p className="mx-auto mt-5 max-w-md font-serif text-xl italic leading-snug text-ivory/85 sm:text-2xl">Details coming very soon!</p>
+            <p className="mx-auto mt-5 max-w-md text-sm leading-relaxed text-muted">The full order of the evening will be posted here once it is finalized.</p>
+            <Link to={RSVP_PATH} className="btn btn-primary mt-9 !px-10 !py-3.5">Reserve your seat</Link>
+          </Reveal>
+        </section>
+      </>
+    );
+  }
   return (
     <>
       <PageHero eyebrow="Order of the Evening" title="Program Flow"

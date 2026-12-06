@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import Attire from '../../components/site/Attire';
 import { CallMarks, Countdown, Ornament, Reveal, SectionTitle } from '../../components/site/ui';
 import { RSVP_PATH } from '../../config';
 import { ABOUT, AREAS, EVENTS, JCI, SITE, TBA } from '../../content/site';
@@ -13,7 +14,6 @@ export function EventFacts() {
   const facts: [string, string, string?][] = [
     ['Date', ev?.starts_at ? fmtDate(ev.starts_at)! : TBA, ev?.starts_at ? fmtTime(ev.starts_at)! : undefined],
     ['Venue', ev?.venue || TBA],
-    ['Attire', SITE.dressCode],
   ];
   return (
     <dl className="mx-auto grid max-w-3xl divide-y divide-ivory/10 border-y border-ivory/15 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
@@ -22,6 +22,10 @@ export function EventFacts() {
           <dt className={LABEL}>{k}</dt>
           <dd className={`mt-3 font-display text-base font-light uppercase tracking-[0.12em] ${v === TBA ? 'text-muted' : 'text-ivory'}`}>{v}{sub && <span className="mt-1 block text-sm normal-case tracking-normal text-muted">{sub}</span>}</dd>
         </div>))}
+      <div className="px-5 py-6 text-center">
+        <dt className={LABEL}>Attire</dt>
+        <dd className="mt-3"><Attire /></dd>
+      </div>
     </dl>
   );
 }
@@ -37,13 +41,14 @@ function Hero() {
         <Reveal delay={100}><p className="mt-10 font-serif text-xl italic text-ivory/80 sm:text-2xl">{SITE.org} cordially invites you to the</p></Reveal>
         <Reveal delay={180}>
           <h1 className="mt-6 text-[2.1rem] font-extralight uppercase leading-[1.12] tracking-[0.2em] text-ivory sm:text-6xl sm:tracking-[0.22em]">
+            <span className="mb-4 block font-label text-sm font-semibold tracking-[0.5em] text-teal sm:text-base">79th</span>
             Induction
             <span className="my-3 block font-serif text-2xl font-normal normal-case italic tracking-normal text-teal sm:text-4xl">and</span>
-            Senate Investiture
+            Turnover
           </h1>
         </Reveal>
         <Reveal delay={260}>
-          <p className="mt-6 font-label text-xs font-medium uppercase tracking-[0.55em] text-ivory/75 sm:text-sm">Ceremony · {SITE.yearRoman}</p>
+          <p className="mt-6 font-label text-xs font-medium uppercase tracking-[0.55em] text-ivory/75 sm:text-sm">Ceremonies · {SITE.yearRoman}</p>
           <Ornament className="mt-8" />
         </Reveal>
         <Reveal delay={340}>
@@ -167,7 +172,7 @@ function Creed() {
 
 function Explore() {
   const cards = [
-    { to: '/program', k: 'Program', t: 'The order of the evening, from arrival to the passing of the gavel.' },
+    { to: '/program', k: 'Program', t: 'The order of the evening. Details coming very soon.' },
     { to: '/quill', k: 'The Quill', t: 'The publication of JCI Davao: stories, messages and features.' },
     { to: '/board', k: 'Board 2027', t: 'The incoming Board of Directors of JCI Davao.' },
   ];

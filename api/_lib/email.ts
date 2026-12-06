@@ -102,7 +102,7 @@ export function shell(o: { preheader: string; eyebrow: string; lead?: string; he
         ${o.footerNote ? small(o.footerNote) : ''}
         <div style="border-top:1px solid ${C.line};margin-top:8px;padding-top:16px;text-align:center">
           <div style="font-family:${SANS};font-size:11px;letter-spacing:3px;text-transform:uppercase;color:${C.ivory}">JCI Davao</div>
-          <div style="margin-top:6px;font-family:${SERIF};font-style:italic;font-size:15px;color:${C.muted}">Induction and Senate Investiture Ceremony · MMXXVII</div>
+          <div style="margin-top:6px;font-family:${SERIF};font-style:italic;font-size:15px;color:${C.muted}">79th Induction and Turnover Ceremonies · MMXXVII</div>
         </div>
       </td></tr>
       <tr><td style="padding:14px 0 0;line-height:0;font-size:0">
@@ -110,7 +110,7 @@ export function shell(o: { preheader: string; eyebrow: string; lead?: string; he
       </td></tr>
     </table>
     <div style="max-width:600px;margin:14px auto 0;font-family:${BODY};font-size:11px;line-height:1.6;color:#6E7396;text-align:center">
-      You are receiving this because of an RSVP for the JCI Davao Induction and Senate Investiture Ceremony.
+      You are receiving this because of an RSVP for the JCI Davao 79th Induction and Turnover Ceremonies.
     </div>
   </td></tr>
 </table>
@@ -126,7 +126,7 @@ export function verificationEmail(code: string) {
       preheader: `Your verification code is ${code}. It expires in 10 minutes.`,
       eyebrow: 'Verify your email', heading: 'Your code',
       content: `
-        ${para('Use this code to continue with your RSVP for the JCI Davao Induction and Senate Investiture Ceremony.', { align: 'center' })}
+        ${para('Use this code to continue with your RSVP for the JCI Davao 79th Induction and Turnover Ceremonies.', { align: 'center' })}
         <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:8px auto 22px"><tr>
           <td style="padding:18px 30px;border:1px solid ${C.teal};border-radius:14px;background:${C.panel};font-family:${SANS};font-size:34px;font-weight:600;letter-spacing:12px;color:${C.ivory}">${esc(code)}</td>
         </tr></table>
@@ -144,7 +144,7 @@ export function invitationEmail(d: InviteEmailData) {
     subject: `Your invitation: ${d.eventTitle} (${d.groupName})`,
     html: shell({
       preheader: `${d.slots} slot${d.slots === 1 ? '' : 's'} reserved for ${d.groupName}. Share the link with your delegation.`,
-      eyebrow: d.categoryLabel, lead: 'JCI Davao cordially invites you to the', heading: 'Induction and Senate Investiture',
+      eyebrow: d.categoryLabel, lead: 'JCI Davao cordially invites you to the', heading: '79th Induction and Turnover Ceremonies',
       content: `
         ${para(`Dear ${esc(d.contactName || d.groupName)},`, { color: C.ivory })}
         ${para(`We have reserved <strong style="color:#F5F2EA">${d.slots} slot${d.slots === 1 ? '' : 's'}</strong> for <strong style="color:#F5F2EA">${esc(d.groupName)}</strong>. Please share the link below with the members attending. Each attendee opens it and fills in their own details, using one slot each.`)}

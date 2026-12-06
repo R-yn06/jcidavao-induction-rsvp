@@ -11,19 +11,23 @@ export const TBA = 'To be announced';
 
 export const SITE = {
   org: 'JCI Davao',
-  eventName: 'Induction and Senate Investiture Ceremony',
+  eventName: '79th Induction and Turnover Ceremonies',
   year: 2027,
   yearRoman: 'MMXXVII',
   tagline: 'An evening of oath, honour and fellowship',
   intro:
     'JCI Davao invites you to a formal evening as we induct the 2027 Board of Directors and members, and invest our newest JCI Senators. Join us in celebrating a new year of leadership and service to Davao.',
-  dressCode: TBA,
-  dressCodeNote: 'Formal attire. Final dress code to be announced.',
+  /** Dress code, shown as small labels (Men / Women) with the attire under each. */
+  attire: [
+    { who: 'Men', what: 'Black Suit' },
+    { who: 'Women', what: 'Evening Ball Gown' },
+  ],
+  dressCodeNote: 'Formal attire.',
   arrival: 'Registration and check-in open one hour before the program.',
   contact: {
-    email: '', // e.g. 'secretariat@jcidavao.org'. Hidden when empty.
-    facebook: '', // full URL. Hidden when empty.
-    instagram: '',
+    email: 'induction@jcidavao.org', // e.g. 'secretariat@jcidavao.org'. Hidden when empty.
+    facebook: 'https://www.facebook.com/jcidavao', // full URL. Hidden when empty.
+    instagram: 'https://www.instagram.com/jcidavao1948/',
   },
 };
 
@@ -77,11 +81,11 @@ export interface SiteEvent { title: string; date: string; place?: string; text: 
 /** JCI Davao events summarized on Home. Add or edit freely. */
 export const EVENTS: SiteEvent[] = [
   {
-    title: 'Induction and Senate Investiture Ceremony 2027', date: TBA, status: 'featured', link: '/event',
+    title: '79th Induction and Turnover Ceremonies', date: TBA, status: 'featured', link: '/event',
     text: 'The formal oath-taking of the 2027 Board of Directors and the investiture of new JCI Senators.',
   },
   {
-    title: 'Avengers: Doomsday Block Screening for a Cause', date: 'December 19, 2026', place: 'NCCC Buhangin Cinema', status: 'past',
+    title: 'Avengers: Doomsday Block Screening for a Cause', date: 'December 19, 2026', place: 'NCCC Buhangin Cinema', status: 'upcoming',
     text: 'A fundraising block screening that brought members, families and friends together for a good cause.',
   },
   { title: 'More 2027 projects', date: 'Coming soon', status: 'upcoming', text: 'The 2027 calendar of community, business and training projects will be announced by the incoming Board.' },
@@ -90,7 +94,9 @@ export const EVENTS: SiteEvent[] = [
 export interface ProgramItem { time: string; title: string; text?: string }
 export interface ProgramPart { part: string; title: string; items: ProgramItem[] }
 /** Program flow. Tentative until the organizing committee confirms it. */
-export const PROGRAM: { tentative: boolean; parts: ProgramPart[] } = {
+/** Set `announced: true` to show the program; until then the Program page shows "To be announced". */
+export const PROGRAM: { announced: boolean; tentative: boolean; parts: ProgramPart[] } = {
+  announced: false,
   tentative: true,
   parts: [
     {
@@ -157,7 +163,7 @@ export const QUILL: { about: string; featured: QuillArticle; articles: QuillArti
     'The Quill is the official publication of JCI Davao: stories of our members, our projects and the people of Davao we serve.',
   featured: {
     title: 'The Induction Issue', kind: 'Special edition',
-    excerpt: 'Our special edition for the 2027 Induction and Senate Investiture: the incoming Board, our new Senators, and the year ahead.',
+    excerpt: 'Our special edition for the 79th Induction and Turnover Ceremonies: the incoming Board, our new Senators, and the year ahead.',
   },
   articles: [
     { title: 'A Message from the 2027 President', kind: 'Message', excerpt: 'The vision and priorities for the 2027 JCI year.' },
