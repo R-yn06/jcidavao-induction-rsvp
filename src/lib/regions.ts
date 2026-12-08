@@ -25,7 +25,7 @@ export const REGIONS: [code: string, label: string][] = [
   ['INTL', 'International'],
 ];
 export const regionLabel = (code: string | null | undefined) => REGIONS.find(([c]) => c === code)?.[1] ?? '—';
-export const shortRegion = (code: string | null | undefined) => (code === 'XI' ? 'Davao Region' : code === 'INTL' ? 'International' : code ? (regionLabel(code).match(/\(([^)]+)\)/)?.[1] ?? code) : '—');
+export const shortRegion = (code: string | null | undefined) => regionLabel(code);
 export const isTravelling = (code: string | null | undefined) => !!code && code !== DAVAO_REGION;
 /** Plain region name without the code, e.g. "Central Visayas". */
 export const regionName = (code: string | null | undefined) => regionLabel(code).replace(/\s*\([^)]*\)\s*$/, '');
