@@ -11,6 +11,7 @@ export const NAV = [
   { to: '/event', label: 'The Event' },
   { to: '/program', label: 'Program' },
   { to: '/board', label: 'Board 2027' },
+  { to: '/induction-projects', label: 'Induction Projects' },
   { to: '/quill', label: 'The Quill' },
   { to: '/explore-davao', label: 'Explore Davao' },
 ];

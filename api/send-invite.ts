@@ -19,7 +19,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const { data: ev } = await db.from('event_settings').select('title, venue, starts_at').single();
   if (!ev) return res.status(500).json({ error: 'Event not configured.' });
 
-  const link = `${appUrl()}/invite#invitation=${inv.id}&code=${inv.code}`;
+  const link = `${appUrl()}/i/${inv.short_code}`;
   const mail = invitationEmail({
     contactName: inv.contact_name, groupName: inv.group_name, categoryLabel: CATEGORY_LABEL[inv.category] ?? 'Invitation',
     slots: inv.slots, link, eventTitle: ev.title, when: eventWhen(ev.starts_at), venue: ev.venue ?? 'To be announced',

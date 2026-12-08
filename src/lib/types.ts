@@ -21,7 +21,8 @@ export interface Reservation {
   chapter_id: string | null;
 }
 export interface Invitation {
-  id: string; code: string; group_name: string; category: Category; contact_name: string | null;
+  id: string; code: string; short_code: string; invitation_type: 'chapter' | 'individual';
+  group_name: string; category: Category; contact_name: string | null;
   contact_email: string | null; slots: number; status: 'active' | 'revoked'; notes: string | null;
   emailed_at: string | null; created_at: string; chapter_id: string | null; region: string; is_public: boolean;
 }
@@ -32,15 +33,17 @@ export interface PublicClaimant {
   checked_in: boolean; last_edit: { by: string; at: string } | null;
 }
 export interface PublicFlight {
-  id: string; direction: 'arrival' | 'departure'; airline: string | null; flight_no: string; airport: string | null;
-  date: string; time: string | null; notes: string | null; updated_by: string | null; updated_at: string; people: string[];
+  id: string; direction: 'arrival' | 'departure'; airline: string | null; flight_no: string | null; airport: string | null;
+  date: string | null; time: string | null; notes: string | null; updated_by: string | null; updated_at: string; people: string[];
 }
 export interface PublicStay {
-  id: string; name: string; address: string; map_url: string | null; check_in: string | null; check_out: string | null;
+  id: string; accommodation_type: 'hotel' | 'airbnb' | 'other'; name: string | null; address: string | null;
+  map_url: string | null; check_in: string | null; check_out: string | null;
   notes: string | null; updated_by: string | null; updated_at: string; people: string[];
 }
 export interface PublicInvitation {
   group_name: string; category: Category; slots: number; claimed: number; status: 'active' | 'revoked';
+  invitation_type: 'chapter' | 'individual';
   event: { title: string; venue: string | null; starts_at: string | null };
   region: string; travel: boolean; is_public?: boolean; chapter_id: string | null; chapter_name: string | null; chapters: PublicChapter[];
   claimants: PublicClaimant[]; flights: PublicFlight[]; stays: PublicStay[];
@@ -66,5 +69,5 @@ export interface CheckinResult {
 export interface MyRsvp {
   reference: string; name: string; position: string; chapter: string; status: Status; created_at: string;
   is_public: boolean; group_name: string | null; region: string | null; travel: boolean;
-  invitation: string | null; code: string | null; checked_in: boolean;
+  short_code: string | null; checked_in: boolean;
 }

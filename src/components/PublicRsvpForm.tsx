@@ -22,7 +22,7 @@ const ERRORS: Record<string, string> = {
 };
 const errorText = (raw: string) => Object.entries(ERRORS).find(([k]) => raw.includes(k))?.[1] ?? 'Something went wrong. Please try again.';
 
-interface Done { reference: string; email: string; invitation: string; code: string; travel: boolean }
+interface Done { reference: string; email: string; shortCode: string; travel: boolean }
 
 /** Public RSVP: verify email, then the same details as invitation links. */
 export default function PublicRsvpForm({ onSubmitted }: { onSubmitted: () => void }) {
@@ -50,14 +50,14 @@ export default function PublicRsvpForm({ onSubmitted }: { onSubmitted: () => voi
       if (err.message.includes('not_verified')) { await clearSession(); setSession(null); }
       setError(errorText(err.message)); return;
     }
-    const r = data as Omit<Done, 'email'>;
-    setDone({ ...r, email: session.email });
+    const r = data as { reference: string; short_code: string; travel: boolean };
+    setDone({ reference: r.reference, shortCode: r.short_code, travel: r.travel, email: session.email });
     onSubmitted();
     document.getElementById('rsvp')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   if (done) {
-    const page = `/invite#invitation=${done.invitation}&code=${done.code}`;
+    const page = `/i/${done.shortCode}`;
     return (
       <div className="card deco-frame !p-10 text-center" role="status">
         <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-teal/60 text-2xl text-teal">✓</span>
@@ -68,7 +68,7 @@ export default function PublicRsvpForm({ onSubmitted }: { onSubmitted: () => voi
         </p>
         {done.travel && <p className="mx-auto mt-4 max-w-md text-sm text-ivory/85">Travelling to Davao? Add your flights and where you will stay so our hospitality team can welcome you.</p>}
         <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
-          <a href={done.travel ? page.replace('/invite#', '/invite?section=travel#') : page} className="btn btn-primary">{done.travel ? 'Add flights and accommodation' : 'View my RSVP'}</a>
+          <a href={done.travel ? `${page}?section=travel` : page} className="btn btn-primary">{done.travel ? 'Add flights and accommodation' : 'View my RSVP'}</a>
           <Link to="/my-rsvp" className="btn btn-ghost">My RSVP</Link>
         </div>
         <Ornament className="mt-8" />

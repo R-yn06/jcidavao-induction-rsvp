@@ -50,7 +50,7 @@ export default function InvitationDetail() {
   if (missing) return <p>Invitation not found. <Link className="text-jci underline" to="/admin/invitations">Back</Link></p>;
   if (!inv) return <p className="text-muted">Loading…</p>;
 
-  const link = inviteLink(inv.id, inv.code);
+  const link = inviteLink(inv.short_code);
   const active = claims.filter((c) => c.status === 'pending' || c.status === 'approved');
   const pending = claims.filter((c) => c.status === 'pending');
 
@@ -70,12 +70,12 @@ export default function InvitationDetail() {
       {editing ? <InvitationForm inv={inv} onCancel={() => setEditing(false)} onSaved={(_id, m) => { setEditing(false); setMsg(m); void load(); }} /> : (
         <div className="card space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div><p className="eyebrow">{categoryLabel(inv.category)}</p><h1 className="mt-1 text-2xl">{inv.group_name}</h1></div>
+            <div><p className="eyebrow">{inv.invitation_type === 'individual' ? 'Individual / Special' : categoryLabel(inv.category)}</p><h1 className="mt-1 text-2xl">{inv.group_name}</h1></div>
             {inv.status === 'active' ? <span className="badge bg-teal/20 text-[#2c7d69]">Active</span> : <span className="badge bg-line text-muted">Revoked</span>}
           </div>
           <dl className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
             <div><dt className="text-xs text-muted">Slots claimed</dt><dd className="text-xl font-bold">{active.length} / {inv.slots}</dd></div>
-            <div><dt className="text-xs text-muted">Chapter</dt><dd className="font-semibold">{chapterName || '—'}</dd></div>
+            <div><dt className="text-xs text-muted">Chapter</dt><dd className="font-semibold">{inv.invitation_type === 'individual' ? 'Not affiliated' : chapterName || '—'}</dd></div>
             <div><dt className="text-xs text-muted">Region</dt><dd className="font-semibold">{regionLabel(inv.region)}
               <span className={`ml-1 text-xs font-normal ${isTravelling(inv.region) ? 'text-jci' : 'text-muted'}`}>{isTravelling(inv.region) ? '(asks for travel)' : '(local)'}</span></dd></div>
             <div><dt className="text-xs text-muted">Contact person</dt><dd className="font-semibold">{inv.contact_name || '—'}</dd></div>

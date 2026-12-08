@@ -41,7 +41,7 @@ function Hero() {
         <Reveal delay={100}><p className="mt-10 font-serif text-xl italic text-ivory/80 sm:text-2xl">{SITE.org} cordially invites you to the</p></Reveal>
         <Reveal delay={180}>
           <h1 className="mt-6 text-[2.1rem] font-extralight uppercase leading-[1.12] tracking-[0.2em] text-ivory sm:text-6xl sm:tracking-[0.22em]">
-            <span className="mb-4 block font-label text-sm font-semibold tracking-[0.5em] text-teal sm:text-base">79th</span>
+            <span className="mb-4 block font-serif text-[2.5rem] font-normal leading-none normal-case tracking-normal text-teal sm:text-[4.5rem]">79th</span>
             Induction
             <span className="my-3 block font-serif text-2xl font-normal normal-case italic tracking-normal text-teal sm:text-4xl">and</span>
             Turnover Ceremony

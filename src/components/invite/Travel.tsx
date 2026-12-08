@@ -9,7 +9,10 @@ import type { PublicClaimant, PublicFlight, PublicInvitation, PublicStay } from 
 type Direction = 'arrival' | 'departure';
 
 export interface FlightInput { flight: string | null; direction: Direction; airline: string; flightNo: string; airport: string; date: string; time: string | null; notes: string; people: string[] }
-export interface StayInput { stay: string | null; name: string; address: string; mapUrl: string; checkIn: string | null; checkOut: string | null; notes: string; people: string[] }
+export interface StayInput {
+  stay: string | null; type: 'hotel' | 'airbnb' | 'other'; name: string; address: string;
+  mapUrl: string; checkIn: string | null; checkOut: string | null; notes: string; people: string[];
+}
 /** How travel changes are saved: through an invitation link (guests) or as an admin. Each call returns an error message, or null. */
 export interface TravelApi {
   admin: boolean;
@@ -20,17 +23,21 @@ export interface TravelApi {
 }
 const err = (e: { message: string } | null) => (e ? e.message : null);
 
-export function linkTravelApi(inviteId: string, code: string): TravelApi {
+export function linkTravelApi(inviteId: string, code: string, shortCode?: string): TravelApi {
   return {
     admin: false,
-    saveFlight: async (f, editor) => err((await supabase.rpc('save_invitation_flight', {
-      p_id: inviteId, p_code: code, p_flight: f.flight, p_editor: editor, p_direction: f.direction, p_airline: f.airline, p_flight_no: f.flightNo,
+    saveFlight: async (f, editor) => err((await supabase.rpc(shortCode ? 'save_invitation_flight_short' : 'save_invitation_flight', {
+      ...(shortCode ? { p_short_code: shortCode } : { p_id: inviteId, p_code: code }),
+      p_flight: f.flight, p_editor: editor, p_direction: f.direction, p_airline: f.airline, p_flight_no: f.flightNo,
       p_airport: f.airport, p_date: f.date, p_time: f.time, p_notes: f.notes, p_passengers: f.people })).error),
-    deleteFlight: async (id, editor) => err((await supabase.rpc('delete_invitation_flight', { p_id: inviteId, p_code: code, p_flight: id, p_editor: editor })).error),
-    saveStay: async (x, editor) => err((await supabase.rpc('save_invitation_stay', {
-      p_id: inviteId, p_code: code, p_stay: x.stay, p_editor: editor, p_name: x.name, p_address: x.address, p_map_url: x.mapUrl,
+    deleteFlight: async (id, editor) => err((await supabase.rpc(shortCode ? 'delete_invitation_flight_short' : 'delete_invitation_flight', {
+      ...(shortCode ? { p_short_code: shortCode } : { p_id: inviteId, p_code: code }), p_flight: id, p_editor: editor })).error),
+    saveStay: async (x, editor) => err((await supabase.rpc(shortCode ? 'save_invitation_stay_short' : 'save_invitation_stay_typed', {
+      ...(shortCode ? { p_short_code: shortCode } : { p_id: inviteId, p_code: code }),
+      p_stay: x.stay, p_editor: editor, p_type: x.type, p_name: x.name, p_address: x.address, p_map_url: x.mapUrl,
       p_check_in: x.checkIn, p_check_out: x.checkOut, p_notes: x.notes, p_guests: x.people })).error),
-    deleteStay: async (id, editor) => err((await supabase.rpc('delete_invitation_stay', { p_id: inviteId, p_code: code, p_stay: id, p_editor: editor })).error),
+    deleteStay: async (id, editor) => err((await supabase.rpc(shortCode ? 'delete_invitation_stay_short' : 'delete_invitation_stay', {
+      ...(shortCode ? { p_short_code: shortCode } : { p_id: inviteId, p_code: code }), p_stay: id, p_editor: editor })).error),
   };
 }
 
@@ -41,8 +48,8 @@ export function adminTravelApi(invitationId: string): TravelApi {
       p_invitation: invitationId, p_flight: f.flight, p_direction: f.direction, p_airline: f.airline, p_flight_no: f.flightNo,
       p_airport: f.airport, p_date: f.date, p_time: f.time, p_notes: f.notes, p_passengers: f.people })).error),
     deleteFlight: async (id) => err((await supabase.rpc('admin_delete_flight', { p_invitation: invitationId, p_flight: id })).error),
-    saveStay: async (x) => err((await supabase.rpc('admin_save_stay', {
-      p_invitation: invitationId, p_stay: x.stay, p_name: x.name, p_address: x.address, p_map_url: x.mapUrl,
+    saveStay: async (x) => err((await supabase.rpc('admin_save_stay_typed', {
+      p_invitation: invitationId, p_stay: x.stay, p_type: x.type, p_name: x.name, p_address: x.address, p_map_url: x.mapUrl,
       p_check_in: x.checkIn, p_check_out: x.checkOut, p_notes: x.notes, p_guests: x.people })).error),
     deleteStay: async (id) => err((await supabase.rpc('admin_delete_stay', { p_invitation: invitationId, p_stay: id })).error),
   };
@@ -182,7 +189,8 @@ function StayForm({ api, stay, claimants, covered, minDate, onDone, onCancel, er
     if (!api.admin) saveEditorName(editor);
     setBusy(true); setError('');
     const msg = await api.saveStay({
-      stay: stay?.id ?? null, name: String(f.get('name')), address: String(f.get('address')), mapUrl: String(f.get('map_url')),
+      stay: stay?.id ?? null, type: String(f.get('type')) as StayInput['type'],
+      name: String(f.get('name')), address: String(f.get('address')), mapUrl: String(f.get('map_url')),
       checkIn: String(f.get('check_in')) || null, checkOut: String(f.get('check_out')) || null, notes: String(f.get('notes')), people: [...people],
     }, editor);
     setBusy(false);
@@ -195,6 +203,10 @@ function StayForm({ api, stay, claimants, covered, minDate, onDone, onCancel, er
       <p className="eyebrow">{stay ? 'Edit' : 'Add'} accommodation</p>
       <EditorField id={`ed-${sid}`} admin={api.admin} />
       <div className="grid gap-4 sm:grid-cols-2">
+        <div><label className="label" htmlFor={`st-${sid}`}>Accommodation type</label>
+          <select id={`st-${sid}`} name="type" className="input" defaultValue={stay?.accommodation_type ?? 'other'}>
+            <option value="hotel">Hotel</option><option value="airbnb">Airbnb</option><option value="other">Other</option>
+          </select></div>
         <div className="sm:col-span-2"><label className="label" htmlFor={`sn-${sid}`}>Hotel or place of stay</label>
           <input id={`sn-${sid}`} name="name" className="input" required minLength={2} maxLength={160} defaultValue={stay?.name ?? ''} placeholder="e.g. Marco Polo Davao, or a relative's home" /></div>
         <div className="sm:col-span-2"><label className="label" htmlFor={`sa-${sid}`}>Address</label>
@@ -230,11 +242,11 @@ function FlightCard({ f, claimants, onEdit, onRemove, open }: { f: PublicFlight;
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className={SUB}>{arrival ? 'Arrival' : 'Departure'}{f.airline ? ` · ${f.airline}` : ''}</p>
-          <h4 className="mt-2 font-display text-2xl font-light tracking-[0.12em] text-ivory">{f.flight_no}</h4>
+          <h4 className="mt-2 font-display text-2xl font-light tracking-[0.12em] text-ivory">{f.flight_no || 'Flight details'}</h4>
           <p className="mt-1 text-sm text-ivory/80">{arrival ? `${f.airport || 'Origin not set'} → Davao (DVO)` : `Davao (DVO) → ${f.airport || 'Destination not set'}`}</p>
         </div>
         <div className="text-right">
-          <p className="font-display text-base text-ivory">{fmtDay(f.date)}</p>
+          <p className="font-display text-base text-ivory">{f.date ? fmtDay(f.date) : 'Date not set'}</p>
           <p className="text-sm text-muted">{f.time ? fmtClock(f.time) : 'Time not set'}</p>
         </div>
       </div>
@@ -244,7 +256,7 @@ function FlightCard({ f, claimants, onEdit, onRemove, open }: { f: PublicFlight;
         <Updated by={f.updated_by} at={f.updated_at} />
         {open && (
           <div className="flex gap-2">
-            <a href={trackUrl(f.flight_no)} target="_blank" rel="noopener noreferrer" className="btn btn-ghost !px-3 !py-1.5">Track</a>
+            {f.flight_no && <a href={trackUrl(f.flight_no)} target="_blank" rel="noopener noreferrer" className="btn btn-ghost !px-3 !py-1.5">Track</a>}
             <button className="btn btn-ghost !px-3 !py-1.5" onClick={onEdit}>Edit</button>
             <button className="btn btn-danger !px-3 !py-1.5" onClick={onRemove}>Remove</button>
           </div>)}
@@ -260,10 +272,11 @@ function StayCard({ s, claimants, onEdit, onRemove, open }: { s: PublicStay; cla
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className={SUB}>Accommodation</p>
-          <h4 className="mt-2 font-display text-xl text-ivory">{s.name}</h4>
-          <p className="mt-1 text-sm text-ivory/75">{s.address}</p>
-          <a href={s.map_url || mapsSearch(`${s.name}, ${s.address}`)} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-xs text-teal underline">
-            {s.map_url ? 'Open location pin' : 'Find on Google Maps'}</a>
+          <p className={SUB}>{s.accommodation_type === 'airbnb' ? 'Airbnb' : s.accommodation_type === 'hotel' ? 'Hotel' : 'Other accommodation'}</p>
+          <h4 className="mt-2 font-display text-xl text-ivory">{s.name || 'Accommodation details'}</h4>
+          {s.address && <p className="mt-1 text-sm text-ivory/75">{s.address}</p>}
+          {(s.map_url || s.name || s.address) && <a href={s.map_url || mapsSearch([s.name, s.address].filter(Boolean).join(', '))} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-xs text-teal underline">
+            {s.map_url ? 'Open location pin' : 'Find on Google Maps'}</a>}
         </div>
         <div className="text-right text-sm">
           {s.check_in || s.check_out ? (<>
@@ -396,7 +409,7 @@ export default function Travel({ inv, api, onChanged, errorText }: {
               ? <FlightForm key={f.id} {...shared} direction={dir} flight={f} covered={cover[dir]} />
               : <FlightCard key={f.id} f={f} claimants={claimants} open={open}
                   onEdit={() => { setNotice(''); setEditing({ kind: 'flight', direction: dir, flight: f }); }}
-                  onRemove={() => remove('flight', f.id, `${dir === 'arrival' ? 'Arrival' : 'Departure'} ${f.flight_no}`)} />)}
+                  onRemove={() => remove('flight', f.id, `${dir === 'arrival' ? 'Arrival' : 'Departure'} ${f.flight_no ?? 'flight details'}`)} />)}
             {adding && <FlightForm {...shared} direction={dir} covered={cover[dir]} />}
           </Section>);
       })}
@@ -408,7 +421,7 @@ export default function Travel({ inv, api, onChanged, errorText }: {
           ? <StayForm key={s.id} {...shared} stay={s} covered={cover.stay} />
           : <StayCard key={s.id} s={s} claimants={claimants} open={open}
               onEdit={() => { setNotice(''); setEditing({ kind: 'stay', stay: s }); }}
-              onRemove={() => remove('stay', s.id, s.name)} />)}
+              onRemove={() => remove('stay', s.id, s.name || 'Accommodation')} />)}
         {editing?.kind === 'stay' && !editing.stay && <StayForm {...shared} covered={cover.stay} />}
       </Section>
 
@@ -418,11 +431,19 @@ export default function Travel({ inv, api, onChanged, errorText }: {
 }
 
 /** Per-attendee travel status for the claimants list. */
+export type TravelStatus = 'not_submitted' | 'incomplete' | 'submitted';
 export function travelStatus(inv: PublicInvitation, id: string) {
-  const has = (list: { people: string[] }[]) => list.some((x) => x.people.includes(id));
+  const flights = (direction: Direction): TravelStatus => {
+    const rows = inv.flights.filter((f) => f.direction === direction && f.people.includes(id));
+    if (rows.length === 0) return 'not_submitted';
+    return rows.every((f) => Boolean(f.flight_no && f.date)) ? 'submitted' : 'incomplete';
+  };
+  const stays = inv.stays.filter((s) => s.people.includes(id));
+  const stay: TravelStatus = stays.length === 0 ? 'not_submitted'
+    : stays.every((s) => Boolean(s.name && s.address && s.check_in && s.check_out)) ? 'submitted' : 'incomplete';
   return {
-    arrival: has(inv.flights.filter((f) => f.direction === 'arrival')),
-    departure: has(inv.flights.filter((f) => f.direction === 'departure')),
-    stay: has(inv.stays),
+    arrival: flights('arrival'),
+    departure: flights('departure'),
+    stay,
   };
 }

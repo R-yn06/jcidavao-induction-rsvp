@@ -1,4 +1,5 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { useParams } from 'react-router-dom';
 import ChapterSelect, { LockedChapter } from '../components/ChapterSelect';
 import ClaimEditor from '../components/ClaimEditor';
 import Travel, { linkTravelApi, travelStatus } from '../components/invite/Travel';
@@ -19,7 +20,9 @@ function readHash() {
 
 
 export default function Invite() {
-  const { id, code } = useMemo(readHash, []);
+  const { shortCode } = useParams<{ shortCode: string }>();
+  const legacy = useMemo(readHash, []);
+  const { id, code } = legacy;
   const [inv, setInv] = useState<PublicInvitation | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'invalid' | 'error'>('loading');
   const [busy, setBusy] = useState(false);
@@ -29,14 +32,32 @@ export default function Invite() {
   const [notice, setNotice] = useState('');
 
   const load = useCallback(async () => {
-    if (!configured || !id || !code) { setState('invalid'); return; }
-    const { data, error: e } = await supabase.rpc('get_invitation', { p_id: id, p_code: code });
+    if (!configured) { setState('invalid'); return; }
+    let data: unknown;
+    let e: { message: string } | null = null;
+    if (shortCode) {
+      const result = await supabase.rpc('get_invitation_short', { p_short_code: shortCode });
+      data = result.data;
+      e = result.error;
+      if (e) { setState('error'); return; }
+      if (!data) { setState('invalid'); return; }
+    } else {
+      if (!legacy.id || !legacy.code) { setState('invalid'); return; }
+      const result = await supabase.rpc('get_invitation', { p_id: legacy.id, p_code: legacy.code });
+      data = result.data;
+      e = result.error;
+    }
     if (e) { setState('error'); return; }
     if (!data) { setState('invalid'); return; }
     const d = data as Partial<PublicInvitation>;
     // Tolerate an older database (before 0005): no history and no claim ids.
-    setInv({ ...d, claimants: d.claimants ?? [], history: d.history ?? [], chapters: d.chapters ?? [], flights: d.flights ?? [], stays: d.stays ?? [], travel: d.travel ?? false } as PublicInvitation); setState('ready');
-  }, [id, code]);
+    setInv({
+      ...d, invitation_type: d.invitation_type ?? 'chapter',
+      claimants: d.claimants ?? [], history: d.history ?? [], chapters: d.chapters ?? [], flights: d.flights ?? [],
+      stays: (d.stays ?? []).map((s) => ({ ...s, accommodation_type: s.accommodation_type ?? 'other' })),
+      travel: d.travel ?? false,
+    } as PublicInvitation); setState('ready');
+  }, [shortCode, legacy]);
   useEffect(() => { void load(); }, [load]);
   // Links from My RSVP can jump straight to the travel section (?section=travel).
   useEffect(() => {
@@ -52,11 +73,20 @@ export default function Invite() {
     if (f.get('website')) return; // honeypot
     setBusy(true); setError('');
     const email = String(f.get('email'));
-    const { data, error: err } = await supabase.rpc('claim_invitation', {
-      p_id: id, p_code: code, p_name: String(f.get('name')), p_position: String(f.get('position')),
+    const text = (name: string) => String(f.get(name) ?? '').trim();
+    const args = {
+      p_name: String(f.get('name')), p_position: String(f.get('position')),
       p_chapter: String(f.get('chapter') ?? ''), p_chapter_id: String(f.get('chapter_id') ?? '') || null,
       p_mobile: String(f.get('mobile')), p_email: email, p_messenger: String(f.get('messenger') ?? ''),
-    });
+      p_travel: {
+        arrival: { airline: text('arrival_airline'), flight_no: text('arrival_flight_no'), date: text('arrival_date'), time: text('arrival_time'), airport: text('arrival_airport'), notes: text('arrival_notes') },
+        departure: { airline: text('departure_airline'), flight_no: text('departure_flight_no'), date: text('departure_date'), time: text('departure_time'), airport: text('departure_airport'), notes: text('departure_notes') },
+        stay: { type: text('stay_type') || 'other', name: text('stay_name'), address: text('stay_address'), map_url: text('stay_map_url'), check_in: text('stay_check_in'), check_out: text('stay_check_out'), notes: text('stay_notes') },
+      },
+    };
+    const { data, error: err } = shortCode
+      ? await supabase.rpc('claim_invitation_short_with_travel', { p_short_code: shortCode, ...args })
+      : await supabase.rpc('claim_invitation_with_travel', { p_id: id, p_code: code, ...args });
     setBusy(false);
     if (err) { setError(errorText(err.message)); void load(); return; }
     setDone({ reference: (data as { reference: string }).reference, email });
@@ -131,10 +161,10 @@ export default function Invite() {
               <div className="grid gap-5 sm:grid-cols-2">
                 <div><label className="label" htmlFor="position">Position</label>
                   <input id="position" name="position" className="input" required minLength={2} maxLength={120} /></div>
-                <div><label className="label" htmlFor="chapter">Chapter</label>
+                {inv.invitation_type !== 'individual' && <div><label className="label" htmlFor="chapter">Chapter</label>
                   {inv.chapter_id && inv.chapter_name
                     ? <LockedChapter id="chapter" name={inv.chapter_name} />
-                    : <ChapterSelect id="chapter" chapters={inv.chapters} />}</div>
+                    : <ChapterSelect id="chapter" chapters={inv.chapters} />}</div>}
               </div>
               <div className="grid gap-5 sm:grid-cols-2">
                 <div><label className="label" htmlFor="mobile">Mobile number</label>
@@ -144,6 +174,49 @@ export default function Invite() {
               </div>
               <div><label className="label" htmlFor="messenger">Messenger link <span className="font-normal text-muted">(optional)</span></label>
                 <input id="messenger" name="messenger" type="url" className="input" maxLength={300} placeholder="https://m.me/yourname" /></div>
+              {inv.travel && <fieldset className="space-y-5 rounded-xl border border-line p-4 sm:p-5">
+                <legend className="px-2 font-display text-xl text-ivory">Flight and accommodation details <span className="text-sm text-muted">(optional)</span></legend>
+                <p className="text-sm text-muted">You may update or complete your flight and accommodation details at a later time once your travel arrangements have been finalized.</p>
+                {(['arrival', 'departure'] as const).map((direction) => {
+                  const label = direction === 'arrival' ? 'Arrival flight' : 'Departure flight';
+                  return <div key={direction} className="space-y-3">
+                    <h3 className="text-sm font-semibold text-teal">{label}</h3>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div><label className="label" htmlFor={`${direction}_airline`}>Airline <span className="font-normal text-muted">(optional)</span></label>
+                        <input id={`${direction}_airline`} name={`${direction}_airline`} className="input" maxLength={80} /></div>
+                      <div><label className="label" htmlFor={`${direction}_flight_no`}>Flight number <span className="font-normal text-muted">(optional)</span></label>
+                        <input id={`${direction}_flight_no`} name={`${direction}_flight_no`} className="input uppercase" maxLength={12} placeholder="e.g. PR 2813" /></div>
+                      <div><label className="label" htmlFor={`${direction}_date`}>{direction === 'arrival' ? 'Arrival date' : 'Departure date'}</label>
+                        <input id={`${direction}_date`} name={`${direction}_date`} type="date" className="input" /></div>
+                      <div><label className="label" htmlFor={`${direction}_time`}>{direction === 'arrival' ? 'Arrival time' : 'Departure time'}</label>
+                        <input id={`${direction}_time`} name={`${direction}_time`} type="time" className="input" /></div>
+                      <div className="sm:col-span-2"><label className="label" htmlFor={`${direction}_airport`}>{direction === 'arrival' ? 'Departure location' : 'Destination'}</label>
+                        <input id={`${direction}_airport`} name={`${direction}_airport`} className="input" maxLength={80} placeholder={direction === 'arrival' ? 'e.g. Manila (MNL)' : 'e.g. Manila (MNL)'} /></div>
+                      <div className="sm:col-span-2"><label className="label" htmlFor={`${direction}_notes`}>Additional flight information</label>
+                        <input id={`${direction}_notes`} name={`${direction}_notes`} className="input" maxLength={300} /></div>
+                    </div>
+                  </div>;
+                })}
+                <div className="space-y-3">
+                  <h3 className="text-sm font-semibold text-teal">Accommodation</h3>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div><label className="label" htmlFor="stay_type">Accommodation type</label>
+                      <select id="stay_type" name="stay_type" className="input"><option value="other">Other</option><option value="hotel">Hotel</option><option value="airbnb">Airbnb</option></select></div>
+                    <div><label className="label" htmlFor="stay_name">Accommodation name</label>
+                      <input id="stay_name" name="stay_name" className="input" maxLength={160} /></div>
+                    <div className="sm:col-span-2"><label className="label" htmlFor="stay_address">Address or location</label>
+                      <input id="stay_address" name="stay_address" className="input" maxLength={300} /></div>
+                    <div className="sm:col-span-2"><label className="label" htmlFor="stay_map_url">Location link</label>
+                      <input id="stay_map_url" name="stay_map_url" type="url" className="input" maxLength={500} placeholder="https://maps.app.goo.gl/…" /></div>
+                    <div><label className="label" htmlFor="stay_check_in">Check-in date</label>
+                      <input id="stay_check_in" name="stay_check_in" type="date" className="input" /></div>
+                    <div><label className="label" htmlFor="stay_check_out">Check-out date</label>
+                      <input id="stay_check_out" name="stay_check_out" type="date" className="input" /></div>
+                    <div className="sm:col-span-2"><label className="label" htmlFor="stay_notes">Additional accommodation information</label>
+                      <input id="stay_notes" name="stay_notes" className="input" maxLength={300} /></div>
+                  </div>
+                </div>
+              </fieldset>}
               <input name="website" tabIndex={-1} autoComplete="off" aria-hidden className="hidden" />
               {error && <p className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
               <button className="btn btn-primary w-full !py-3 !text-base" disabled={busy}>{busy ? 'Submitting…' : 'Claim my slot'}</button>
@@ -164,12 +237,14 @@ export default function Invite() {
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <div className="font-semibold">{i + 1}. {c.name}</div>
-                          <div className="text-muted">{c.position}{c.chapter ? ` · ${c.chapter}` : ''}</div>
+                          <div className="text-muted">{c.position}{inv.invitation_type !== 'individual' && c.chapter ? ` · ${c.chapter}` : ''}</div>
                           <div className="text-muted">{c.email}</div>
                           {inv.travel && (() => { const t = travelStatus(inv, c.id); return (
                             <div className="mt-1.5 flex flex-wrap gap-1.5 text-[0.65rem]">
                               {([['arrival', 'Arrival'], ['departure', 'Departure'], ['stay', 'Stay']] as const).map(([k, l]) => (
-                                <span key={k} className={`rounded-full border px-2 py-0.5 ${t[k] ? 'border-teal/50 text-teal' : 'border-line text-muted'}`}>{t[k] ? '✓ ' : ''}{l}</span>))}
+                                <span key={k} className={`rounded-full border px-2 py-0.5 ${t[k] === 'submitted' ? 'border-teal/50 text-teal' : t[k] === 'incomplete' ? 'border-orange/50 text-orange' : 'border-line text-muted'}`}>
+                                  {l}: {t[k] === 'submitted' ? 'Submitted' : t[k] === 'incomplete' ? 'Incomplete' : 'Not submitted'}
+                                </span>))}
                             </div>); })()}
                           {c.last_edit && <div className="text-xs text-muted">Edited by: <span className="font-semibold text-ink">{c.last_edit.by}</span> · {fmtStamp(c.last_edit.at)}</div>}
                         </div>
@@ -180,7 +255,7 @@ export default function Invite() {
                           </div>))}
                       </div>
                       {editing?.id === c.id && (
-                        <ClaimEditor key={`${c.id}-${editing.mode}`} inviteId={id} code={code} claimant={c} chapters={inv.chapters} chapterLocked={!!inv.chapter_id} mode={editing.mode} errorText={errorText}
+                        <ClaimEditor key={`${c.id}-${editing.mode}`} inviteId={id} code={code} shortCode={shortCode} claimant={c} chapters={inv.chapters} chapterLocked={!!inv.chapter_id} invitationType={inv.invitation_type} mode={editing.mode} errorText={errorText}
                           onClose={() => setEditing(null)}
                           onDone={(m) => { setEditing(null); setNotice(m); setDone(null); void load(); }} />)}
                     </li>))}
@@ -188,7 +263,7 @@ export default function Invite() {
             </div>
           )}
 
-          {state === 'ready' && inv && inv.travel && <Travel inv={inv} api={linkTravelApi(id, code)} onChanged={() => void load()} errorText={errorText} />}
+          {state === 'ready' && inv && inv.travel && <Travel inv={inv} api={linkTravelApi(id, code, shortCode)} onChanged={() => void load()} errorText={errorText} />}
 
           {state === 'ready' && inv && inv.history.length > 0 && (
             <details className="card !p-0">

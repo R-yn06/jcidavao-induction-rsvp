@@ -133,7 +133,8 @@ export default function Chapters() {
       const arrivals = data.flights.filter((f) => f.direction === 'arrival' && f.people.some((p) => ids.has(p.id)));
       const withArrival = new Set(arrivals.flatMap((f) => f.people.map((p) => p.id)).filter((id) => ids.has(id)));
       const withStay = new Set(data.stays.flatMap((s) => s.people.map((p) => p.id)).filter((id) => ids.has(id)));
-      const next = arrivals.filter((f) => f.flight_date >= today)[0] ?? arrivals[arrivals.length - 1];
+      const datedArrivals = arrivals.filter((f) => f.flight_date);
+      const next = datedArrivals.find((f) => (f.flight_date ?? '') >= today) ?? datedArrivals[datedArrivals.length - 1];
       return {
         c, invites: invites.length, slots: invites.reduce((n, i) => n + i.slots, 0), people: people.length,
         approved: people.filter((p) => p.status === 'approved').length, travellers: travellers.length,

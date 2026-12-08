@@ -2,12 +2,12 @@ import { supabase } from './supabase';
 import type { Chapter, Invitation, Reservation } from './types';
 
 export interface AdminFlight {
-  id: string; invitation_id: string; direction: 'arrival' | 'departure'; airline: string | null; flight_no: string;
-  airport: string | null; flight_date: string; flight_time: string | null; notes: string | null; met_at: string | null;
+  id: string; invitation_id: string; direction: 'arrival' | 'departure'; airline: string | null; flight_no: string | null;
+  airport: string | null; flight_date: string | null; flight_time: string | null; notes: string | null; met_at: string | null;
   updated_by: string | null; updated_at: string;
 }
 export interface AdminStay {
-  id: string; invitation_id: string; name: string; address: string; map_url: string | null;
+  id: string; invitation_id: string; accommodation_type: 'hotel' | 'airbnb' | 'other'; name: string | null; address: string | null; map_url: string | null;
   check_in: string | null; check_out: string | null; notes: string | null; updated_by: string | null; updated_at: string;
 }
 export interface TravelData {

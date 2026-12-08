@@ -63,7 +63,7 @@ export default function MyRsvp() {
               <Link to={RSVP_PATH} className="btn btn-primary mt-7">RSVP</Link>
             </div>)}
           {items?.map((r) => {
-            const page = r.invitation && r.code ? `/invite#invitation=${r.invitation}&code=${r.code}` : null;
+            const page = r.short_code ? `/i/${r.short_code}` : null;
             const [label, tone] = STATUS[r.status] ?? [r.status, 'border-line text-muted'];
             return (
               <article key={r.reference} className="card deco-frame !p-6 sm:!p-8">
@@ -79,7 +79,7 @@ export default function MyRsvp() {
                 <div className="mt-6 flex flex-wrap gap-3">
                   {page ? (<>
                     <a href={page} className="btn btn-primary">{r.is_public ? 'View or edit my RSVP' : 'Open my invitation'}</a>
-                    {r.travel && <a href={page.replace('/invite#', '/invite?section=travel#')} className="btn btn-ghost">Flights &amp; accommodation</a>}
+                    {r.travel && <a href={`${page}?section=travel`} className="btn btn-ghost">Flights &amp; accommodation</a>}
                   </>) : <p className="text-sm text-muted">To change this RSVP, please contact JCI Davao.</p>}
                 </div>
               </article>);

@@ -46,13 +46,19 @@ export default function Travel() {
   const stays = data.stays.filter((s) => ctx.inChapter(s.people, s.invitation_id));
 
   // Travelling attendees still missing details, grouped by invitation (so the committee can follow up with the contact).
-  const covered = (list: { people: Reservation[] }[]) => new Set(list.flatMap((x) => x.people.map((p) => p.id)));
-  const arr = covered(data.flights.filter((f) => f.direction === 'arrival'));
-  const dep = covered(data.flights.filter((f) => f.direction === 'departure'));
-  const sty = covered(data.stays);
+  function status<T extends { people: Reservation[] }>(rows: T[], p: Reservation, complete: (row: T) => boolean) {
+    const assigned = rows.filter((row) => row.people.some((person) => person.id === p.id));
+    if (assigned.length === 0) return 'Not submitted';
+    return assigned.every(complete) ? 'Submitted' : 'Incomplete';
+  };
   const missing = data.invitations.filter((i) => i.status === 'active' && isTravelling(i.region)).map((i) => {
     const ppl = data.people.filter((p) => p.invitation_id === i.id && (chapter === 'all' || chapterOf(p, ctx.invById) === chapter));
-    return { i, rows: ppl.map((p) => ({ p, arrival: arr.has(p.id), departure: dep.has(p.id), stay: sty.has(p.id) })).filter((r) => !r.arrival || !r.departure || !r.stay) };
+    return { i, rows: ppl.map((p) => ({
+      p,
+      arrival: status(data.flights.filter((f) => f.direction === 'arrival'), p, (f) => Boolean(f.flight_no && f.flight_date)),
+      departure: status(data.flights.filter((f) => f.direction === 'departure'), p, (f) => Boolean(f.flight_no && f.flight_date)),
+      stay: status(data.stays, p, (s) => Boolean(s.name && s.address && s.check_in && s.check_out)),
+    })).filter((r) => r.arrival !== 'Submitted' || r.departure !== 'Submitted' || r.stay !== 'Submitted') };
   }).filter((g) => g.rows.length > 0);
   const missingCount = missing.reduce((n, g) => n + g.rows.length, 0);
 
@@ -71,9 +77,9 @@ export default function Travel() {
           const dayList = list.filter((f) => f.flight_date === d);
           const pax = dayList.reduce((n, f) => n + f.people.length, 0);
           return (
-            <section key={d} className="card overflow-x-auto !p-0">
+            <section key={d ?? 'no-date'} className="card overflow-x-auto !p-0">
               <div className="flex items-center justify-between border-b border-line px-4 py-3">
-                <h2 className="text-base">{fmtDay(d)}</h2><span className="text-sm text-muted">{dayList.length} flight{dayList.length === 1 ? '' : 's'} · {pax} guest{pax === 1 ? '' : 's'}</span>
+                <h2 className="text-base">{d ? fmtDay(d) : 'Date not set'}</h2><span className="text-sm text-muted">{dayList.length} flight{dayList.length === 1 ? '' : 's'} · {pax} guest{pax === 1 ? '' : 's'}</span>
               </div>
               <table className="w-full">
                 <thead className="border-b border-line"><tr>
@@ -83,7 +89,7 @@ export default function Travel() {
                   {dayList.map((f) => (
                     <tr key={f.id} className={f.met_at ? 'bg-teal/5' : ''}>
                       <td className="td whitespace-nowrap font-semibold">{f.flight_time ? fmtClock(f.flight_time) : <span className="text-muted">TBA</span>}</td>
-                      <td className="td whitespace-nowrap"><a href={trackUrl(f.flight_no)} target="_blank" rel="noopener noreferrer" className="font-semibold text-jci underline">{f.flight_no}</a>
+                      <td className="td whitespace-nowrap">{f.flight_no ? <a href={trackUrl(f.flight_no)} target="_blank" rel="noopener noreferrer" className="font-semibold text-jci underline">{f.flight_no}</a> : <span className="text-muted">Flight details</span>}
                         <div className="text-xs text-muted">{f.airline}</div></td>
                       <td className="td text-sm">{f.airport || '—'}{f.notes && <div className="text-xs italic text-muted">“{f.notes}”</div>}</td>
                       <td className="td text-sm"><PeopleCell people={f.people} /></td>
@@ -130,8 +136,8 @@ export default function Travel() {
             <tbody className="divide-y divide-line">
               {stays.map((s) => { const n = nights(s.check_in, s.check_out); return (
                 <tr key={s.id}>
-                  <td className="td text-sm"><div className="font-semibold">{s.name}</div><div className="text-xs text-muted">{s.address}</div>
-                    <a href={s.map_url || mapsSearch(`${s.name}, ${s.address}`)} target="_blank" rel="noopener noreferrer" className="text-xs text-jci underline">{s.map_url ? 'Location pin' : 'Find on map'}</a>
+                  <td className="td text-sm"><div className="font-semibold">{s.name || 'Accommodation details'}</div><div className="text-xs text-muted">{s.address || 'Address not set'}</div>
+                    <a href={s.map_url || mapsSearch([s.name, s.address].filter(Boolean).join(', '))} target="_blank" rel="noopener noreferrer" className="text-xs text-jci underline">{s.accommodation_type} · {s.map_url ? 'Location pin' : 'Find on map'}</a>
                     {s.notes && <div className="text-xs italic text-muted">“{s.notes}”</div>}</td>
                   <td className="td whitespace-nowrap text-sm">{s.check_in ? fmtDay(s.check_in) : '—'} → {s.check_out ? fmtDay(s.check_out) : '—'}{n !== null && <div className="text-xs text-muted">{n} night{n === 1 ? '' : 's'}</div>}</td>
                   <td className="td text-sm"><PeopleCell people={s.people} /></td>
@@ -149,15 +155,15 @@ export default function Travel() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div><Link to={`/admin/invitations/${i.id}`} className="font-semibold text-jci underline">{i.group_name}</Link>
                   <div className="text-xs text-muted">{i.contact_name}{i.contact_email ? ` · ${i.contact_email}` : ''}</div></div>
-                <button className="btn btn-ghost !px-3 !py-1.5 print:hidden" onClick={() => navigator.clipboard.writeText(inviteLink(i.id, i.code))}>Copy invitation link</button>
+                <button className="btn btn-ghost !px-3 !py-1.5 print:hidden" onClick={() => navigator.clipboard.writeText(inviteLink(i.short_code))}>Copy invitation link</button>
               </div>
               <ul className="mt-3 divide-y divide-line text-sm">
                 {rows.map(({ p, arrival, departure, stay }) => (
                   <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                     <span><Link to={`/admin/reservations/${p.id}`} className="text-jci underline">{p.name}</Link> <span className="text-xs text-muted">· {p.position}{p.mobile ? ` · ${p.mobile}` : ''}</span></span>
                     <span className="flex gap-1.5 text-xs">
-                      {([['Arrival', arrival], ['Departure', departure], ['Stay', stay]] as const).map(([l, ok]) => (
-                        <span key={l} className={`badge ${ok ? 'bg-teal/20 text-[#2c7d69]' : 'bg-orange/15 text-orange'}`}>{ok ? '✓' : '✗'} {l}</span>))}
+                      {([['Arrival', arrival], ['Departure', departure], ['Stay', stay]] as const).map(([l, state]) => (
+                        <span key={l} className={`badge ${state === 'Submitted' ? 'bg-teal/20 text-[#2c7d69]' : state === 'Incomplete' ? 'bg-orange/15 text-orange' : 'bg-line text-muted'}`}>{l}: {state}</span>))}
                     </span>
                   </li>))}
               </ul>

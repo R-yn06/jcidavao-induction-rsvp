@@ -12,17 +12,22 @@ where grantee = 'anon' and table_schema = 'public'
 group by table_name;
 
 -- 3) Functions signed-out visitors can call (expect ONLY the public ones listed below)
---    Public by design: cancel_invitation_claim, claim_invitation, delete_invitation_flight, delete_invitation_stay,
---    edit_invitation_claim, end_email_session, get_invitation, get_public_event, is_admin, my_rsvps, public_chapters,
---    save_invitation_flight, save_invitation_stay, submit_public_rsvp, verify_email_code,
+--    Public by design: cancel_invitation_claim(_short), claim_invitation(_short_with_travel),
+--    claim_invitation_with_travel, delete_invitation_flight(_short), delete_invitation_stay(_short),
+--    edit_invitation_claim(_short), end_email_session, get_invitation, get_invitation_short,
+--    get_public_event, is_admin, my_rsvps, public_chapters, save_invitation_flight(_short),
+--    save_invitation_stay(_typed, _short), submit_public_rsvp, verify_email_code,
 --    and the pure helpers chapter_display, chapter_key, jsonb_added, jsonb_diff, region_codes, sha256_hex.
 select p.proname as anon_can_call, p.prosecdef as runs_with_owner_rights
 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
 where n.nspname = 'public' and p.prokind = 'f' and p.prorettype <> 'trigger'::regtype
   and has_function_privilege('anon', p.oid, 'EXECUTE')
-  and p.proname not in ('cancel_invitation_claim','claim_invitation','delete_invitation_flight','delete_invitation_stay',
-    'edit_invitation_claim','end_email_session','get_invitation','get_public_event','is_admin','my_rsvps','public_chapters',
-    'save_invitation_flight','save_invitation_stay','submit_public_rsvp','verify_email_code',
+  and p.proname not in ('cancel_invitation_claim','cancel_invitation_claim_short','claim_invitation','claim_invitation_with_travel',
+    'claim_invitation_short_with_travel','delete_invitation_flight','delete_invitation_flight_short','delete_invitation_stay',
+    'delete_invitation_stay_short','edit_invitation_claim','edit_invitation_claim_short','end_email_session',
+    'get_invitation','get_invitation_short','get_public_event','is_admin','my_rsvps','public_chapters',
+    'save_invitation_flight','save_invitation_flight_short','save_invitation_stay','save_invitation_stay_short',
+    'save_invitation_stay_typed','submit_public_rsvp','verify_email_code',
     'chapter_display','chapter_key','jsonb_added','jsonb_diff','region_codes','sha256_hex');
 
 -- 4) Who is an admin (expect only your organizers)

@@ -24,7 +24,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(400).json({ error: msg });
   }
 
-  const { data: r } = await db.from('reservations').select('*, invitations(group_name, region, code, is_public)').eq('id', id).single();
+  const { data: r } = await db.from('reservations').select('*, invitations(group_name, region, short_code, is_public)').eq('id', id).single();
   const { data: tickets } = await db.from('tickets').select('*').eq('reservation_id', id).eq('status', 'valid').order('ticket_no');
   const { data: ev } = await db.from('event_settings').select('title, venue, starts_at').single();
   if (!r || !tickets || !ev) return res.status(500).json({ error: 'Could not load reservation.' });
@@ -35,7 +35,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       content: await QRCode.toBuffer(t.code, { margin: 2, width: 360, errorCorrectionLevel: 'M' }),
       cid: `ticket-${t.ticket_no}@jcidavao`,
     })));
-    const invRow = r.invitations as { group_name: string; region: string; code: string; is_public: boolean } | null;
+    const invRow = r.invitations as { group_name: string; region: string; short_code: string; is_public: boolean } | null;
     const group = invRow?.group_name;
     // Travel details on file for this guest (travelling chapters only).
     let travel: { lines: string[]; link: string } | null = null;
@@ -53,7 +53,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         ...flights.map((f) => `${f.direction === 'arrival' ? 'Arrival' : 'Departure'}: ${f.flight_no}${f.airline ? ` (${f.airline})` : ''}, ${day(f.flight_date)}${f.flight_time ? ` ${f.flight_time.slice(0, 5)}` : ''}${f.airport ? `, ${f.direction === 'arrival' ? 'from' : 'to'} ${f.airport}` : ''}`),
         ...stays.map((s) => `Staying at: ${s.name}, ${s.address}${s.check_in ? ` (${day(s.check_in)}${s.check_out ? ` to ${day(s.check_out)}` : ''})` : ''}`),
       ];
-      travel = { lines, link: `${appUrl()}/invite?section=travel#invitation=${r.invitation_id}&code=${invRow.code}` };
+      travel = { lines, link: `${appUrl()}/i/${invRow.short_code}?section=travel` };
     }
     const mail = ticketEmail({
       name: r.name, reference: r.reference, eventTitle: ev.title, when: eventWhen(ev.starts_at), venue: ev.venue ?? 'To be announced',

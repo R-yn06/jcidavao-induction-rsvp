@@ -32,7 +32,7 @@ export default function Invitations() {
     .reduce((t, r) => ({ slots: t.slots + r.slots, claimed: t.claimed + r.claimed }), { slots: 0, claimed: 0 }), [rows]);
 
   async function copy(r: Row) {
-    await navigator.clipboard.writeText(inviteLink(r.id, r.code));
+    await navigator.clipboard.writeText(inviteLink(r.short_code));
     setCopied(r.id); setTimeout(() => setCopied(''), 2000);
   }
 
@@ -50,13 +50,15 @@ export default function Invitations() {
       </select>
       <div className="card overflow-x-auto !p-0">
         <table className="w-full">
-          <thead className="border-b border-line"><tr><th className="th">Group</th><th className="th">Category</th><th className="th">Region</th><th className="th">Contact</th><th className="th">Claimed</th><th className="th">Status</th><th className="th" /></tr></thead>
+          <thead className="border-b border-line"><tr><th className="th">Invitee / Group</th><th className="th">Type</th><th className="th">Category</th><th className="th">Region</th><th className="th">Contact</th><th className="th">Claimed</th><th className="th">Status</th><th className="th" /></tr></thead>
           <tbody className="divide-y divide-line">
-            {rows === null && <tr><td className="td text-muted" colSpan={7}>Loading…</td></tr>}
-            {rows && shown.length === 0 && <tr><td className="td text-muted" colSpan={7}>No invitations yet.</td></tr>}
+            {rows === null && <tr><td className="td text-muted" colSpan={8}>Loading…</td></tr>}
+            {rows && shown.length === 0 && <tr><td className="td text-muted" colSpan={8}>No invitations yet.</td></tr>}
             {shown.map((r) => (
               <tr key={r.id}>
-                <td className="td"><Link to={`/admin/invitations/${r.id}`} className="font-semibold text-jci underline">{r.group_name}</Link></td>
+                <td className="td"><Link to={`/admin/invitations/${r.id}`} className="font-semibold text-jci underline">{r.group_name}</Link>
+                  <div className="font-mono text-xs text-muted">/i/{r.short_code}</div></td>
+                <td className="td text-sm">{r.invitation_type === 'individual' ? 'Individual / Special' : 'Chapter'}</td>
                 <td className="td text-sm">{categoryLabel(r.category)}</td>
                 <td className="td text-sm">{shortRegion(r.region)}{isTravelling(r.region) && <div className="text-xs text-jci">Travelling</div>}</td>
                 <td className="td"><div>{r.contact_name}</div><div className="text-xs text-muted">{r.contact_email}</div></td>

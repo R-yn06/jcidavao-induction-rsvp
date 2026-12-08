@@ -16,7 +16,7 @@ The dashboard shows reserved, left, pending, approved and checked-in counts. You
 ## Setup
 
 ### 1. Supabase
-1. Create a project. In the SQL editor run the files in `supabase/migrations/` in order (`0001` to `0011`), or push them with `supabase db push --db-url "$DB_URL"`.
+1. Create a project. In the SQL editor run the files in `supabase/migrations/` in order (`0001` to `0012`), or push them with `supabase db push --db-url "$DB_URL"`.
 2. Authentication > Users > **Add user** (email + password, tick auto-confirm). Copy the user's UUID.
 3. Make them an admin:
    ```sql
@@ -50,8 +50,10 @@ Vite reads this at build time, so redeploy after changing it on Vercel. To previ
 Website copy (program, board names and photos, The Quill articles, FAQs, dress code, contact links) is in `src/content/site.ts`. Date, time, venue and seat counts come from Admin > Dashboard > Event settings. Board photos go in `public/board/`.
 
 ## Invitation links
-- Admin creates an invitation per Local Organization / group with a category and slot count, and emails the link to the contact person.
-- Each attendee claims one slot (full name, position, chapter, mobile, email, optional Messenger link).
+- Admin creates a chapter invitation per Local Organization / group with a category and slot count, or a one-slot Individual / Special invitation for a named invitee. Individual invitations have no chapter association and are not added to the Chapters tracker.
+- Invitation links use a unique `/i/<code>` URL. Existing `/invite#invitation=...&code=...` links remain supported.
+- Each attendee claims one slot with their name, position, mobile, email and optional Messenger link. Chapter invitations also collect a chapter unless the invitation locks one; individual invitees are not assigned a chapter.
+- Travelling invitees can add optional flight and accommodation details in the same claim form. Partial, unfinalized details are saved with the claim and can be completed later.
 - Anyone with the link sees who claimed (name and email only), and can **edit** or **cancel** any slot. They must give their name, which is logged in the history ("Edited by: ...").
 - Changing a slot's name or email counts as a new person: the old QR ticket stops working and the claim returns to pending for approval. Checked-in slots cannot be changed.
 
@@ -65,7 +67,7 @@ Website copy (program, board names and photos, The Quill articles, FAQs, dress c
 - **Admin > Chapters** is the chapters tracker. Add chapters one at a time or paste a list, each with its region. It shows invitations, attendees and travel progress per chapter, grouped by region.
 - When creating an invitation, type or pick the **JCI Chapter**. Existing chapters are suggested; a new name is added to the tracker automatically. Names are tidied and de-duplicated ("cebu", "JCI  Cebu" and "JCI Cebu" are one chapter). Changing the region or renaming a chapter updates everything linked to it.
 - Each invitation has a **chapter** and a **region**. When a chapter is set, it is locked on the claim link: attendees cannot change it, and the database enforces this. Invitations without a chapter (e.g. National Board) let attendees pick from the tracked chapters, or choose "Other" to type one.
-- Invitations outside Davao Region (Region XI) also show **Travel & stay** on the same link: arrival flights, departure flights and accommodation. One entry can cover several attendees; add more if the group is split. Anyone with the link can edit them at any time, and every change is logged with the editor's name.
+- Invitations outside Davao Region (Region XI) also show **Travel & stay** on the same link: arrival flights, departure flights and accommodation, including accommodation type. One entry can cover several attendees; add more if the group is split. Guests and admins edit the same records, and every change is logged.
 - **Admin > Travel** is the hospitality board: arrivals and departures by day (with a live tracking link and a "welcomed" checkbox), accommodation, and attendees still missing details, with a button to copy their invitation link.
 - Airport, airline/airport suggestions and the hospitality contact line are in `TRAVEL` in `src/content/site.ts`.
 
@@ -76,7 +78,7 @@ Website copy (program, board names and photos, The Quill articles, FAQs, dress c
 - **Admin travel edits** appear to guests as "JCI Davao"; the admin's email is kept for the admin history only.
 - **Browser protection:** `vercel.json` sends a strict Content Security Policy (only this site's scripts; data only to Supabase), clickjacking protection, HSTS, a referrer policy and a permissions policy (camera for this site only).
 - **Email:** verification codes expire in 10 minutes, lock after 5 wrong tries, and are rate limited per email, per IP and overall. Responses do not reveal whether an email has an RSVP.
-- **Links:** invitation codes and session tokens are 256-bit random values. Invitation links keep the code after `#`, which browsers never send to other sites.
+- **Links:** the legacy invitation secret and email-session tokens are 256-bit random values. New links use unique 80-bit random alphanumeric short codes; the legacy secret remains in use for the existing invitation RPC authorization and is not included in the shareable URL. Previously issued long links continue to work.
 
 ## Placeholders to fill in
 Event date, time and venue are not set. Edit them in **Dashboard > Event settings**.

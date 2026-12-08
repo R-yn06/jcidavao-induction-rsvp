@@ -7,8 +7,9 @@ import ChapterSelect, { LockedChapter } from './ChapterSelect';
 type Claimant = PublicClaimant;
 
 /** Inline edit / cancel panel for one claim, used by anyone holding the invitation link. */
-export default function ClaimEditor({ inviteId, code, claimant, chapters, chapterLocked = false, mode, onDone, onClose, errorText }: {
-  inviteId: string; code: string; claimant: Claimant; chapters: PublicChapter[]; chapterLocked?: boolean; mode: 'edit' | 'cancel';
+export default function ClaimEditor({ inviteId, code, shortCode, claimant, chapters, chapterLocked = false, invitationType, mode, onDone, onClose, errorText }: {
+  inviteId: string; code: string; claimant: Claimant; chapters: PublicChapter[]; chapterLocked?: boolean;
+  shortCode?: string; invitationType?: 'chapter' | 'individual'; mode: 'edit' | 'cancel';
   onDone: (message: string) => void; onClose: () => void; errorText: (raw: string) => string;
 }) {
   const [busy, setBusy] = useState(false);
@@ -24,16 +25,18 @@ export default function ClaimEditor({ inviteId, code, claimant, chapters, chapte
     saveEditorName(editor);
     setBusy(true); setError('');
     if (mode === 'cancel') {
-      const { error: err } = await supabase.rpc('cancel_invitation_claim', {
-        p_id: inviteId, p_code: code, p_reservation: claimant.id, p_editor: editor, p_reason: String(f.get('reason') ?? ''),
+      const { error: err } = await supabase.rpc(shortCode ? 'cancel_invitation_claim_short' : 'cancel_invitation_claim', {
+        ...(shortCode ? { p_short_code: shortCode } : { p_id: inviteId, p_code: code }),
+        p_reservation: claimant.id, p_editor: editor, p_reason: String(f.get('reason') ?? ''),
       });
       setBusy(false);
       if (err) { setError(errorText(err.message)); return; }
       onDone(`${claimant.name}'s slot was cancelled and is open again.`);
       return;
     }
-    const { data, error: err } = await supabase.rpc('edit_invitation_claim', {
-      p_id: inviteId, p_code: code, p_reservation: claimant.id, p_editor: editor,
+    const { data, error: err } = await supabase.rpc(shortCode ? 'edit_invitation_claim_short' : 'edit_invitation_claim', {
+      ...(shortCode ? { p_short_code: shortCode } : { p_id: inviteId, p_code: code }),
+      p_reservation: claimant.id, p_editor: editor,
       p_name: name, p_email: email, p_position: String(f.get('position')), p_chapter: String(f.get('chapter') ?? ''),
       p_chapter_id: String(f.get('chapter_id') ?? '') || null,
       p_mobile: String(f.get('mobile')), p_messenger: String(f.get('messenger')),
@@ -76,10 +79,10 @@ export default function ClaimEditor({ inviteId, code, claimant, chapters, chapte
           <div className="grid gap-3 sm:grid-cols-2">
             <div><label className="label" htmlFor={`position-${claimant.id}`}>Position</label>
               <input id={`position-${claimant.id}`} name="position" className="input" maxLength={120} required={personChanged} placeholder={personChanged ? '' : 'Keep current'} /></div>
-            <div><label className="label" htmlFor={`chapter-${claimant.id}`}>Chapter</label>
+            {invitationType !== 'individual' && <div><label className="label" htmlFor={`chapter-${claimant.id}`}>Chapter</label>
               {chapterLocked
                 ? <LockedChapter id={`chapter-${claimant.id}`} name={claimant.chapter} />
-                : <ChapterSelect id={`chapter-${claimant.id}`} chapters={chapters} keepLabel={`Keep current (${claimant.chapter})`} />}</div>
+                : <ChapterSelect id={`chapter-${claimant.id}`} chapters={chapters} keepLabel={`Keep current (${claimant.chapter})`} />}</div>}
             <div><label className="label" htmlFor={`mobile-${claimant.id}`}>Mobile number</label>
               <input id={`mobile-${claimant.id}`} name="mobile" type="tel" className="input" maxLength={25} pattern="\+?[0-9][0-9 ()\-]{6,24}" required={personChanged} placeholder={personChanged ? '0917 123 4567' : 'Keep current'} /></div>
             <div><label className="label" htmlFor={`messenger-${claimant.id}`}>Messenger link <span className="font-normal text-muted">(optional)</span></label>

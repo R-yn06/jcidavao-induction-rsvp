@@ -15,6 +15,7 @@ import Board from './pages/site/Board';
 import EventDetails from './pages/site/EventDetails';
 import ExploreDavao from './pages/site/ExploreDavao';
 import Home from './pages/site/Home';
+import InductionProjects from './pages/site/InductionProjects';
 import Program from './pages/site/Program';
 import Quill from './pages/site/Quill';
 import MyRsvp from './pages/site/MyRsvp';
@@ -30,6 +31,7 @@ export default function App() {
             <Route path="/event" element={<EventDetails />} />
             <Route path="/program" element={<Program />} />
             <Route path="/board" element={<Board />} />
+            <Route path="/induction-projects" element={<InductionProjects />} />
             <Route path="/quill" element={<Quill />} />
             <Route path="/explore-davao" element={<ExploreDavao />} />
             <Route path="/rsvp" element={<Rsvp />} />
@@ -42,6 +44,7 @@ export default function App() {
           </>
         )}
         <Route path="/invite" element={<Invite />} />
+        <Route path="/i/:shortCode" element={<Invite />} />
         <Route path="/my-rsvp" element={<MyRsvp />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

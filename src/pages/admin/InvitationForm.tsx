@@ -14,6 +14,7 @@ export function saveError(raw: string) {
   if (raw.includes('invalid_group')) return 'Enter a JCI Chapter, or an invitation name for groups that are not a chapter.';
   if (raw.includes('invalid_region')) return 'Choose a region.';
   if (raw.includes('invalid_chapter')) return 'Enter the chapter name, e.g. JCI Cebu.';
+  if (raw.includes('invitation_type_locked')) return 'Invitation type cannot be changed after a slot has been claimed.';
   return raw;
 }
 
@@ -33,7 +34,9 @@ export default function InvitationForm({ inv, onSaved, onCancel }: { inv?: Invit
   const [region, setRegion] = useState(inv?.region ?? DAVAO_REGION);
   const [regionTouched, setRegionTouched] = useState(Boolean(inv));
   const [category, setCategory] = useState<string>(inv?.category ?? 'visiting_chapter');
+  const [invitationType, setInvitationType] = useState<'chapter' | 'individual'>(inv?.invitation_type ?? 'chapter');
   const [group, setGroup] = useState(inv?.group_name ?? '');
+  const [slots, setSlots] = useState(inv?.slots ?? 5);
 
   useEffect(() => {
     supabase.from('chapters').select('*').order('name').then(({ data }) => {
@@ -63,12 +66,16 @@ export default function InvitationForm({ inv, onSaved, onCancel }: { inv?: Invit
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     setBusy(true); setError('');
-    const { data, error: err } = await supabase.rpc('admin_save_invitation', {
+    const args = {
       p_id: inv?.id ?? null, p_group: group, p_category: category,
       p_contact_name: String(f.get('contact_name')), p_contact_email: String(f.get('contact_email')),
-      p_slots: Number(f.get('slots')), p_notes: String(f.get('notes')),
-      p_chapter_name: chapter, p_region: region,
-    });
+      p_region: region, p_notes: String(f.get('notes')),
+    };
+    const { data, error: err } = invitationType === 'individual'
+      ? await supabase.rpc('admin_save_individual_invitation', args)
+      : await supabase.rpc('admin_save_invitation', {
+        ...args, p_slots: Number(f.get('slots')), p_chapter_name: chapter,
+      });
     setBusy(false);
     if (err) { setError(saveError(err.message)); return; }
     const r = data as { id: string; chapter: string | null; chapter_created: boolean };
@@ -80,8 +87,21 @@ export default function InvitationForm({ inv, onSaved, onCancel }: { inv?: Invit
       <h2 className="text-lg">{inv ? 'Edit invitation' : 'New invitation'}</h2>
       <datalist id="chapter-list">{chapters.map((c) => <option key={c.id} value={c.name} />)}</datalist>
 
+      <div><label className="label" htmlFor="invitation_type">Invitation type</label>
+        {inv ? <p className="input !flex items-center capitalize">{invitationType === 'individual' ? 'Individual / Special' : 'Chapter'}</p>
+          : <select id="invitation_type" className="input" value={invitationType}
+            onChange={(e) => {
+              const next = e.target.value as 'chapter' | 'individual';
+              setInvitationType(next);
+              if (next === 'individual') { setChapter(''); setSlots(1); }
+            }}>
+            <option value="chapter">Chapter invitation</option>
+            <option value="individual">Individual / Special invitation</option>
+          </select>}
+      </div>
+
       <div className="grid gap-4 sm:grid-cols-[1.4fr_1fr]">
-        <div>
+        {invitationType === 'chapter' && <div>
           <label className="label" htmlFor="chapter">JCI Chapter</label>
           <input id="chapter" className="input" list="chapter-list" maxLength={120} autoComplete="off" value={chapter}
             onChange={(e) => { setChapter(e.target.value); setRegionTouched(false); }}
@@ -92,7 +112,7 @@ export default function InvitationForm({ inv, onSaved, onCancel }: { inv?: Invit
               : isNew ? <span className="text-jci">New: “{typed}” will be added to the Chapters tracker.</span>
               : <span className="text-muted">Pre-filled for everyone claiming this link. Leave blank for groups that are not a chapter.</span>}
           </p>
-        </div>
+        </div>}
         <div>
           <label className="label" htmlFor="region">Region</label>
           <select id="region" className="input" value={region} onChange={(e) => { setRegion(e.target.value); setRegionTouched(true); }}>
@@ -110,20 +130,21 @@ export default function InvitationForm({ inv, onSaved, onCancel }: { inv?: Invit
           <select id="category" className="input" value={category} onChange={(e) => setCategory(e.target.value)}>
             {CATEGORIES.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
           </select></div>
-        <div><label className="label" htmlFor="group">Invitation name <span className="font-normal text-muted">(optional)</span></label>
+        <div><label className="label" htmlFor="group">{invitationType === 'individual' ? 'Invitee name' : 'Invitation name'} {invitationType === 'chapter' && <span className="font-normal text-muted">(optional)</span>}</label>
           <input id="group" className="input" maxLength={160} value={group} onChange={(e) => setGroup(e.target.value)}
-            placeholder={typed || 'e.g. National Board'} required={!typed} />
-          <p className="mt-1.5 text-xs text-muted">{typed ? `Leave blank to use “${match?.name ?? typed}”.` : 'Needed when there is no chapter.'}</p></div>
+            placeholder={invitationType === 'individual' ? 'Full name of the invited person' : typed || 'e.g. National Board'} required={invitationType === 'individual' || !typed} />
+          <p className="mt-1.5 text-xs text-muted">{invitationType === 'individual' ? 'The invitee must use this name when claiming the slot.' : typed ? `Leave blank to use “${match?.name ?? typed}”.` : 'Needed when there is no chapter.'}</p></div>
         <div><label className="label" htmlFor="contact_name">Contact person</label>
-          <input id="contact_name" name="contact_name" className="input" maxLength={120} defaultValue={inv?.contact_name ?? ''} /></div>
+          <input id="contact_name" name="contact_name" className="input" maxLength={120} defaultValue={inv?.contact_name ?? (invitationType === 'individual' ? inv?.group_name ?? '' : '')} /></div>
         <div><label className="label" htmlFor="contact_email">Contact email</label>
-          <input id="contact_email" name="contact_email" type="email" className="input" maxLength={200} defaultValue={inv?.contact_email ?? ''} placeholder="Where the link is sent" /></div>
-        <div><label className="label" htmlFor="slots">Slots</label>
-          <input id="slots" name="slots" type="number" min={1} max={1000} className="input" required defaultValue={inv?.slots ?? 5} /></div>
+          <input id="contact_email" name="contact_email" type="email" className="input" maxLength={200} required={invitationType === 'individual'} defaultValue={inv?.contact_email ?? ''} placeholder="Where the link is sent" /></div>
+        {invitationType === 'individual' ? <div><label className="label">Slots</label><p className="input !flex items-center">1 · Individual invitation</p></div>
+          : <div><label className="label" htmlFor="slots">Slots</label>
+            <input id="slots" name="slots" type="number" min={1} max={1000} className="input" required value={slots} onChange={(e) => setSlots(Number(e.target.value))} /></div>}
         <div><label className="label" htmlFor="notes">Notes <span className="font-normal text-muted">(admins only)</span></label>
           <input id="notes" name="notes" className="input" maxLength={1000} defaultValue={inv?.notes ?? ''} /></div>
       </div>
-      <p className="text-xs text-muted">The full slot count is held from event capacity while the invitation is active.</p>
+      <p className="text-xs text-muted">{invitationType === 'individual' ? 'This invitation has one slot and will not be added to the Chapters tracker.' : 'The full slot count is held from event capacity while the invitation is active.'}</p>
       {error && <p className="text-sm text-red-700" role="alert">{error}</p>}
       <div className="flex gap-3">
         <button className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : inv ? 'Save changes' : 'Create invitation'}</button>

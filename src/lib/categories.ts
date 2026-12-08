@@ -8,4 +8,4 @@ export const CATEGORIES = [
 export type Category = (typeof CATEGORIES)[number][0];
 export const categoryLabel = (c: string | null | undefined) => CATEGORIES.find(([k]) => k === c)?.[1] ?? '';
 
-export const inviteLink = (id: string, code: string) => `${window.location.origin}/invite#invitation=${id}&code=${code}`;
+export const inviteLink = (shortCode: string) => `${window.location.origin}/i/${shortCode}`;

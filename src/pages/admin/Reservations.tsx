@@ -6,7 +6,7 @@ import { fmtStamp } from '../../lib/format';
 import { supabase } from '../../lib/supabase';
 import type { Reservation, Status } from '../../lib/types';
 
-type Row = Reservation & { invitations: { group_name: string; is_public: boolean } | null };
+type Row = Reservation & { invitations: { group_name: string; is_public: boolean; invitation_type: 'chapter' | 'individual' } | null };
 const isPublic = (r: Row) => !r.invitation_id || !!r.invitations?.is_public;
 
 export const BADGE: Record<Status, string> = {
@@ -26,7 +26,7 @@ export default function Reservations() {
   const [msg, setMsg] = useState('');
 
   const load = useCallback(async () => {
-    const { data } = await supabase.from('reservations').select('*, invitations(group_name, is_public)').order('created_at', { ascending: false });
+    const { data } = await supabase.from('reservations').select('*, invitations(group_name, is_public, invitation_type)').order('created_at', { ascending: false });
     setRows((data ?? []) as Row[]);
   }, []);
   useEffect(() => { void load(); }, [load]);
@@ -82,8 +82,8 @@ export default function Reservations() {
               <tr key={r.id}>
                 <td className="td font-mono text-xs"><Link to={`/admin/reservations/${r.id}`} className="text-jci underline">{r.reference}</Link></td>
                 <td className="td"><div className="font-semibold">{r.name}</div><div className="text-xs text-muted">{r.email}</div></td>
-                <td className="td"><div>{r.local_org}</div><div className="text-xs text-muted">{r.position}</div></td>
-                <td className="td text-sm">{!isPublic(r) ? <><Link to={`/admin/invitations/${r.invitation_id}`} className="text-jci underline">{r.invitations?.group_name}</Link><div className="text-xs text-muted">{categoryLabel(r.category)}</div></> : <span className="text-muted">Public RSVP</span>}</td>
+                <td className="td"><div>{r.invitations?.invitation_type === 'individual' ? 'Not affiliated' : r.local_org}</div><div className="text-xs text-muted">{r.position}</div></td>
+                <td className="td text-sm">{!isPublic(r) ? <><Link to={`/admin/invitations/${r.invitation_id}`} className="text-jci underline">{r.invitations?.group_name}</Link><div className="text-xs text-muted">{r.invitations?.invitation_type === 'individual' ? 'Individual / Special' : categoryLabel(r.category)}</div></> : <span className="text-muted">Public RSVP</span>}</td>
                 <td className="td"><span className={`badge capitalize ${BADGE[r.status]}`}>{r.status}</span></td>
                 <td className="td text-xs text-muted">{fmtStamp(r.created_at)}</td>
                 <td className="td whitespace-nowrap text-right">

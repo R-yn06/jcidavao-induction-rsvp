@@ -18,7 +18,11 @@ export default function AdminTravelEditor({ invitationId, onChanged }: { invitat
     const { data, error: e } = await supabase.rpc('admin_get_invitation', { p_invitation: invitationId });
     if (e || !data) { setError(e ? inviteErrorText(e.message) : 'Travel details could not be loaded.'); return; }
     const d = data as Partial<PublicInvitation>;
-    setInv({ ...d, claimants: d.claimants ?? [], flights: d.flights ?? [], stays: d.stays ?? [], history: d.history ?? [], chapters: d.chapters ?? [] } as PublicInvitation);
+    setInv({
+      ...d, invitation_type: d.invitation_type ?? 'chapter', claimants: d.claimants ?? [],
+      flights: d.flights ?? [], stays: (d.stays ?? []).map((s) => ({ ...s, accommodation_type: s.accommodation_type ?? 'other' })),
+      history: d.history ?? [], chapters: d.chapters ?? [],
+    } as PublicInvitation);
   }, [invitationId]);
   useEffect(() => { void load(); }, [load]);
 
