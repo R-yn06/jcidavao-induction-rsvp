@@ -44,6 +44,9 @@ export default function Rsvp() {
               Every attendee registers with their own details. Our team reviews each RSVP, and approved guests receive a QR code ticket by email.
             </p>
           </Reveal>
+          <Reveal delay={360} className="mt-7">
+            <Link to="/contact" className="btn btn-ghost !px-8 !py-3">Contact Us</Link>
+          </Reveal>
           <Reveal delay={380} className="mt-12">
             <dl className="mx-auto grid max-w-3xl divide-y divide-ivory/10 border-y border-ivory/15 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
               <div className="px-5 py-6"><dt className="font-label text-[0.62rem] font-semibold uppercase tracking-[0.3em] text-teal">Date</dt>

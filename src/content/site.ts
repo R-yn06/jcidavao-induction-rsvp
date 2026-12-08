@@ -28,6 +28,13 @@ export const SITE = {
     email: 'induction@jcidavao.org', // e.g. 'secretariat@jcidavao.org'. Hidden when empty.
     facebook: 'https://www.facebook.com/jcidavao', // full URL. Hidden when empty.
     instagram: 'https://www.instagram.com/jcidavao1948/',
+    internationalism: {
+      name: 'Miguel Sandino Palileo',
+      position: 'VP for Internationalism',
+      facebook: 'https://www.facebook.com/share/18y9niVT42/?mibextid=wwXIfr',
+      email: 'miguel.palileo@jcidavao.org',
+      phone: '09369273608',
+    },
   },
 };
 

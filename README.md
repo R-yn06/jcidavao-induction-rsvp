@@ -10,13 +10,14 @@ Same branding as `jcidavao-doomsday-tickets`. Target domain: `induction79.jcidav
 3. **Only on approval** the server creates the QR ticket and emails it (Gmail SMTP). Declining or cancelling sends no email.
 4. Admins can view the QR ticket, assign an optional seat label, and resend the email.
 5. On the day, **Check-in** (`/admin/checkin`) takes input from the QR scanner device. It acts like a keyboard, so the box stays focused and each scan is submitted automatically. Results are ADMIT, ALREADY CHECKED IN, REVOKED or INVALID.
+6. Successful admissions update the separate welcome display. Guest details travel only over a private Realtime channel authorized for signed-in admins.
 
 The dashboard shows reserved, left, pending, approved and checked-in counts. You can change capacity, close RSVPs, and toggle whether "seats left" is shown publicly.
 
 ## Setup
 
 ### 1. Supabase
-1. Create a project. In the SQL editor run the files in `supabase/migrations/` in order (`0001` to `0014`), or push them with `supabase db push --db-url "$DB_URL"`.
+1. Create a project. In the SQL editor run the files in `supabase/migrations/` in order (`0001` to `0015`), or push them with `supabase db push --db-url "$DB_URL"`. Migration `0015` authorizes only admins to publish or receive check-in welcome broadcasts.
 2. Authentication > Users > **Add user** (email + password, tick auto-confirm). Copy the user's UUID.
 3. Make them an admin:
    ```sql
@@ -42,7 +43,7 @@ npm run dev        # serves the site and the /api email functions, using .env.lo
 
 ## Site mode: RSVP only or full website
 Set `VITE_SITE_MODE` (in `.env.local` and in Vercel > Settings > Environment Variables):
-- `rsvp` (default): only the RSVP page is public, plus invitation links and `/admin`. Other pages redirect to `/`.
+- `rsvp` (default): only the RSVP page, Contact Us page, invitation links and `/admin` are public. Other pages redirect to `/`.
 - `full`: the full event website: Home, The Event, Program, Board 2027, The Quill, and RSVP at `/rsvp`.
 
 Vite reads this at build time, so redeploy after changing it on Vercel. To preview the full site before launch, set `full` for the **Preview** environment only and `rsvp` for **Production**.

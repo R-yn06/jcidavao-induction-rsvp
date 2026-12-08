@@ -1,8 +1,10 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import CameraScanner from '../../components/CameraScanner';
+import { CHECKIN_CHANNEL, CHECKIN_EVENT, readCheckinWelcome } from '../../lib/checkinRealtime';
 import { fmtStamp } from '../../lib/format';
 import { supabase } from '../../lib/supabase';
 import type { CheckinResult } from '../../lib/types';
+import type { RealtimeChannel } from '@supabase/supabase-js';
 
 const LOOK: Record<CheckinResult['result'], [string, string]> = {
   admitted: ['ADMIT', 'border-green-600 bg-green-50 text-green-800'],
@@ -14,11 +16,14 @@ const LOOK: Record<CheckinResult['result'], [string, string]> = {
 export default function CheckIn() {
   const input = useRef<HTMLInputElement>(null);
   const busy = useRef(false);
+  const channelRef = useRef<RealtimeChannel | null>(null);
   const [res, setRes] = useState<CheckinResult | null>(null);
   const [error, setError] = useState('');
   const [log, setLog] = useState<(CheckinResult & { at: string })[]>([]);
   const [counts, setCounts] = useState({ in: 0, total: 0 });
   const [checking, setChecking] = useState(false);
+  const [realtimeStatus, setRealtimeStatus] = useState<'connecting' | 'connected' | 'error'>('connecting');
+  const [realtimeError, setRealtimeError] = useState('');
   const [mode, setMode] = useState<'device' | 'camera'>(() => { try { return localStorage.getItem('jci-scan-mode') === 'camera' ? 'camera' : 'device'; } catch { return 'device'; } });
   function chooseMode(m: 'device' | 'camera') {
     setMode(m);
@@ -31,6 +36,36 @@ export default function CheckIn() {
     setCounts({ in: (data ?? []).filter((t) => t.checked_in_at).length, total: data?.length ?? 0 });
   }, []);
   useEffect(() => { void loadCounts(); if (mode === 'device') input.current?.focus(); }, [loadCounts]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    let active = true;
+    const channel = supabase.channel(CHECKIN_CHANNEL, { config: { private: true, broadcast: { self: false } } })
+      .on('broadcast', { event: CHECKIN_EVENT }, ({ payload }) => {
+        const welcome = readCheckinWelcome(payload);
+        if (!welcome) return;
+        const remote: CheckinResult = { ...welcome, result: 'admitted', seat_label: null, checked_in_at: null };
+        setRes(remote);
+        setLog((l) => [{ ...remote, at: new Date().toISOString() }, ...l].slice(0, 15));
+        void loadCounts();
+      })
+      .subscribe((status) => {
+        if (!active) return;
+        if (status === 'SUBSCRIBED') {
+          setRealtimeStatus('connected');
+          setRealtimeError('');
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          setRealtimeStatus('error');
+          setRealtimeError('The welcome display channel is unavailable. Check-in will still work, but displays may not update.');
+        } else {
+          setRealtimeStatus('connecting');
+        }
+      });
+    channelRef.current = channel;
+    return () => {
+      active = false;
+      channelRef.current = null;
+      void supabase.removeChannel(channel);
+    };
+  }, [loadCounts]);
 
   /** Shared by the scanner device, typed codes and the camera. */
   async function check(code: string) {
@@ -44,6 +79,28 @@ export default function CheckIn() {
     setRes(row);
     setLog((l) => [{ ...row, at: new Date().toISOString() }, ...l].slice(0, 15));
     void loadCounts();
+    if (row.result === 'admitted') {
+      const channel = channelRef.current;
+      if (!channel || realtimeStatus !== 'connected') {
+        setRealtimeError('Check-in succeeded, but the welcome display channel is not connected.');
+        return;
+      }
+      try {
+        const status = await channel.send({
+          type: 'broadcast',
+          event: CHECKIN_EVENT,
+          payload: {
+            attendee: row.attendee,
+            attendee_position: row.attendee_position,
+            org: row.org,
+            grp: row.grp,
+          },
+        });
+        if (status !== 'ok') setRealtimeError('Check-in succeeded, but the welcome display could not be updated. Check the channel connection.');
+      } catch {
+        setRealtimeError('Check-in succeeded, but the welcome display could not be updated. Check the channel connection.');
+      }
+    }
   }
 
   function submit(e: FormEvent) {
@@ -58,8 +115,15 @@ export default function CheckIn() {
     <div className="mx-auto max-w-xl space-y-5">
       <div className="flex items-end justify-between">
         <div><h1 className="text-2xl">Check-in</h1><p className="text-sm text-muted">{mode === 'camera' ? 'Point the camera at a ticket QR code.' : 'Scan a ticket with the QR scanner device. The cursor stays in the box below.'}</p></div>
-        <div className="text-right"><div className="text-3xl font-bold text-cyan">{counts.in}<span className="text-lg text-muted"> / {counts.total}</span></div><div className="text-xs text-muted">checked in</div></div>
+        <div className="flex flex-col items-end gap-2">
+          <div className="text-right"><div className="text-3xl font-bold text-cyan">{counts.in}<span className="text-lg text-muted"> / {counts.total}</span></div><div className="text-xs text-muted">checked in</div></div>
+          <button type="button" className="btn btn-ghost !px-3 !py-2 text-xs" onClick={() => { window.open('/admin/checkin-display', '_blank', 'noopener,noreferrer'); }}>
+            Open welcome display
+          </button>
+        </div>
       </div>
+      {realtimeError && <p className="rounded-md border border-orange/40 bg-orange/10 px-3 py-2 text-sm text-[#a8590c]" role="status">{realtimeError}</p>}
+      {!realtimeError && realtimeStatus === 'connecting' && <p className="text-xs text-muted" role="status">Connecting to the welcome display channel…</p>}
       <div className="flex gap-1 rounded-md border border-line bg-surface p-1" role="tablist" aria-label="Scan with">
         {([['device', 'Scanner device'], ['camera', 'Camera']] as const).map(([m, l]) => (
           <button key={m} role="tab" aria-selected={mode === m} onClick={() => chooseMode(m)}

@@ -12,6 +12,8 @@ import Reservations from './pages/admin/Reservations';
 import TravelBoard from './pages/admin/Travel';
 import Invite from './pages/Invite';
 import Board from './pages/site/Board';
+import CheckinDisplay from './pages/admin/CheckinDisplay';
+import Contact from './pages/site/Contact';
 import EventDetails from './pages/site/EventDetails';
 import ExploreDavao from './pages/site/ExploreDavao';
 import Home from './pages/site/Home';
@@ -46,8 +48,10 @@ export default function App() {
         <Route path="/invite" element={<Invite />} />
         <Route path="/i/:shortCode" element={<Invite />} />
         <Route path="/my-rsvp" element={<MyRsvp />} />
+        <Route path="/contact" element={<Contact />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
+      <Route path="/admin/checkin-display" element={<CheckinDisplay />} />
       <Route path="/admin" element={<AdminLayout />}>
         <Route index element={<Dashboard />} />
         <Route path="reservations" element={<Reservations />} />

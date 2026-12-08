@@ -73,6 +73,22 @@ function Header() {
   );
 }
 
+function ContactCta() {
+  return (
+    <section aria-labelledby="contact-cta-title" className="px-5 pt-20">
+      <div className="deco-frame relative mx-auto max-w-4xl overflow-hidden rounded-2xl border border-ivory/10 px-6 py-12 text-center sm:px-12 sm:py-14">
+        <div className="gala-bg absolute inset-0" aria-hidden />
+        <div className="relative">
+          <p className="eyebrow">JCI Davao</p>
+          <h2 id="contact-cta-title" className="mt-4 font-display text-xl font-light uppercase tracking-[0.16em] text-ivory sm:text-2xl">Questions about the evening?</h2>
+          <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-muted">Our organizing team is happy to help. Get in touch with us before the event.</p>
+          <Link to="/contact" className="btn btn-primary mt-7">Contact Us</Link>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function Footer() {
   const c = SITE.contact;
   return (
@@ -124,6 +140,7 @@ export default function SiteLayout() {
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded focus:bg-night focus:px-4 focus:py-2">Skip to content</a>
       <Header />
       <main id="main" className="relative z-10 flex-1"><Outlet /></main>
+      {pathname !== '/contact' && <ContactCta />}
       <Footer />
     </div>
   );

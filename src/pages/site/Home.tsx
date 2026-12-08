@@ -59,6 +59,7 @@ function Hero() {
         <Reveal delay={420} className="mt-10 flex flex-col items-center gap-3 sm:flex-row">
           <Link to={RSVP_PATH} className="btn btn-primary !px-10 !py-3.5">Reserve your seat</Link>
           <Link to="/event" className="btn btn-ghost !px-10 !py-3.5">Event details</Link>
+          <Link to="/contact" className="btn btn-ghost !px-10 !py-3.5">Contact Us</Link>
         </Reveal>
         {ev?.starts_at && <Reveal delay={520} className="mt-12"><Countdown to={ev.starts_at} /></Reveal>}
       </div>

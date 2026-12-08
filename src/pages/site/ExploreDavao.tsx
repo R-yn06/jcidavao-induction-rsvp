@@ -82,7 +82,8 @@ function WhereToStay() {
   const results = useMemo(() => {
     const needle = norm(q.trim());
     return ACCOMMODATIONS.filter((a) => (filter === 'all' || a.category === filter)
-      && (!needle || norm(`${a.name} ${a.address} ${a.area}`).includes(needle)));
+      && (!needle || norm(`${a.name} ${a.address} ${a.area}`).includes(needle)))
+      .sort((a, b) => Number(b.id === 'matina-enclaves') - Number(a.id === 'matina-enclaves'));
   }, [filter, q]);
   const counts = useMemo(() => ({
     all: ACCOMMODATIONS.length,
@@ -130,7 +131,7 @@ function WhereToStay() {
 
         {results.length > 0 ? (
           <div className="mt-8 flex flex-wrap justify-center gap-6">
-            {results.map((a, i) => <div key={a.id} className={CELL3}><AccommodationCard a={a} delay={(i % 3) * 80} /></div>)}
+            {results.map((a, i) => <div key={a.id} className={CELL3}><AccommodationCard a={a} nearestToVenue={a.id === 'matina-enclaves'} delay={(i % 3) * 80} /></div>)}
           </div>
         ) : (
           <div className="card mt-8 !p-10 text-center">

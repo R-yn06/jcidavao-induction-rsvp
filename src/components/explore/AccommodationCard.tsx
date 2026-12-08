@@ -23,7 +23,7 @@ function splitLinks(a: Accommodation): { primary?: ListingLink; rest: ListingLin
 /** "(082) 227-6436" → "+63822276436", "+63 917 305 8111" → "+639173058111". */
 const telHref = (n: string) => { const d = n.replace(/[^\d+]/g, ''); return `tel:${d.startsWith('0') ? `+63${d.slice(1)}` : d}`; };
 
-export default function AccommodationCard({ a, delay = 0 }: { a: Accommodation; delay?: number }) {
+export default function AccommodationCard({ a, delay = 0, nearestToVenue = false }: { a: Accommodation; delay?: number; nearestToVenue?: boolean }) {
   const { primary, rest } = splitLinks(a);
   const cat = ACCOMMODATION_CATEGORIES[a.category];
   const label = (l: ListingLink) => l.label ?? LABEL[l.kind];
@@ -39,6 +39,7 @@ export default function AccommodationCard({ a, delay = 0 }: { a: Accommodation; 
       <div className="flex flex-1 flex-col p-6">
         <p className="font-label text-[0.6rem] font-semibold uppercase tracking-[0.26em] text-teal">{a.area}</p>
         <h3 className="mt-2 font-display text-lg font-medium leading-snug text-ivory">{a.name}</h3>
+        {nearestToVenue && <p className="mt-2 font-label text-[0.58rem] font-semibold uppercase tracking-[0.16em] text-glow">Nearest to the event venue</p>}
         <p className="mt-3 text-sm leading-relaxed text-muted">{a.description}</p>
         <p className="mt-4 flex gap-2 text-sm text-ivory/80"><PinIcon className="mt-0.5 h-4 w-4 shrink-0 text-teal" /><span>{a.address}</span></p>
 
