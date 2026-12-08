@@ -63,7 +63,7 @@ export interface HistoryEntry {
 }
 export interface CheckinResult {
   result: 'admitted' | 'already_used' | 'revoked' | 'invalid';
-  attendee: string | null; org: string | null; grp: string | null; seat_label: string | null;
+  attendee: string | null; attendee_position: string | null; org: string | null; grp: string | null; seat_label: string | null;
   checked_in_at: string | null;
 }
 export interface MyRsvp {

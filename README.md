@@ -16,7 +16,7 @@ The dashboard shows reserved, left, pending, approved and checked-in counts. You
 ## Setup
 
 ### 1. Supabase
-1. Create a project. In the SQL editor run the files in `supabase/migrations/` in order (`0001` to `0012`), or push them with `supabase db push --db-url "$DB_URL"`.
+1. Create a project. In the SQL editor run the files in `supabase/migrations/` in order (`0001` to `0014`), or push them with `supabase db push --db-url "$DB_URL"`.
 2. Authentication > Users > **Add user** (email + password, tick auto-confirm). Copy the user's UUID.
 3. Make them an admin:
    ```sql

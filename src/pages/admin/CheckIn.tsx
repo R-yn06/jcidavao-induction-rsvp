@@ -80,6 +80,7 @@ export default function CheckIn() {
           <div className={`rounded-xl border-2 p-6 text-center ${look[1]}`}>
             <div className="text-4xl font-bold">{look[0]}</div>
             {res.attendee && <div className="mt-3 text-2xl font-semibold">{res.attendee}</div>}
+            {res.attendee_position && <div className="text-sm">{res.attendee_position}</div>}
             {res.org && <div className="text-sm">{res.org}{res.grp && res.grp !== res.org ? ` · ${res.grp}` : ''}</div>}
             {res.seat_label && <div className="mt-2 text-2xl">Seat {res.seat_label}</div>}
             {res.result === 'already_used' && res.checked_in_at && <div className="mt-2 text-sm">First scanned {fmtStamp(res.checked_in_at)}</div>}
@@ -90,7 +91,7 @@ export default function CheckIn() {
           <div className="border-b border-line px-4 py-2 text-xs font-semibold uppercase tracking-wide text-muted">Recent scans</div>
           <ul className="divide-y divide-line text-sm">
             {log.map((l, i) => (
-              <li key={i} className="flex justify-between px-4 py-2"><span>{l.attendee ?? 'Unknown code'}</span>
+              <li key={i} className="flex justify-between px-4 py-2"><span>{l.attendee ?? 'Unknown code'}{l.attendee_position && <span className="block text-xs text-muted">{l.attendee_position}</span>}</span>
                 <span className="text-muted">{LOOK[l.result][0].toLowerCase()} · {new Date(l.at).toLocaleTimeString('en-PH')}</span></li>))}
           </ul>
         </div>)}

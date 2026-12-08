@@ -21,7 +21,9 @@ export const REGIONS: [code: string, label: string][] = [
   ['NM', 'Northern Mindanao'],
   ['CM', 'Central Mindanao'],
   ['SM', 'Southern Mindanao'],
-  ['WM', 'Western Mindanao'],
+  ['WM1', 'Western Mindanao 1'],
+  ['WM2', 'Western Mindanao 2'],
+  ['WM3', 'Western Mindanao 3'],
   ['INTL', 'International'],
 ];
 export const regionLabel = (code: string | null | undefined) => REGIONS.find(([c]) => c === code)?.[1] ?? '—';

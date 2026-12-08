@@ -44,7 +44,7 @@ function Hero() {
             <span className="mb-4 block font-serif text-[2.5rem] font-normal leading-none normal-case tracking-normal text-teal sm:text-[4.5rem]">79th</span>
             Induction
             <span className="my-3 block font-serif text-2xl font-normal normal-case italic tracking-normal text-teal sm:text-4xl">and</span>
-            Turnover Ceremony
+            Turnover Ceremonies
           </h1>
         
         </Reveal>
