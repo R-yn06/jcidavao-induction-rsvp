@@ -31,9 +31,9 @@ export const SITE = {
     internationalism: {
       name: 'Miguel Sandino Palileo',
       position: 'VP for Internationalism',
-      facebook: 'https://www.facebook.com/share/18y9niVT42/?mibextid=wwXIfr',
+      facebook: 'https://www.facebook.com/msmpalileo',
       email: 'miguel.palileo@jcidavao.org',
-      phone: '09369273608',
+      phone: '0977 634 6646',
     },
   },
 };
