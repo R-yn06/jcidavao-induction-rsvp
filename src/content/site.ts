@@ -25,7 +25,7 @@ export const SITE = {
   dressCodeNote: 'Formal attire.',
   arrival: 'Registration and check-in open one hour before the program.',
   contact: {
-    email: 'induction@jcidavao.org', // e.g. 'secretariat@jcidavao.org'. Hidden when empty.
+    lemail: 'induction@jcidavao.org', // e.g. 'secretariat@jcidavao.org'. Hidden when empty.
     facebook: 'https://www.facebook.com/jcidavao', // full URL. Hidden when empty.
     instagram: 'https://www.instagram.com/jcidavao1948/',
     internationalism: {

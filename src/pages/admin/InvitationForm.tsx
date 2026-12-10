@@ -136,8 +136,8 @@ export default function InvitationForm({ inv, onSaved, onCancel }: { inv?: Invit
           <p className="mt-1.5 text-xs text-muted">{invitationType === 'individual' ? 'The invitee must use this name when claiming the slot.' : typed ? `Leave blank to use “${match?.name ?? typed}”.` : 'Needed when there is no chapter.'}</p></div>
         <div><label className="label" htmlFor="contact_name">Contact person</label>
           <input id="contact_name" name="contact_name" className="input" maxLength={120} defaultValue={inv?.contact_name ?? (invitationType === 'individual' ? inv?.group_name ?? '' : '')} /></div>
-        <div><label className="label" htmlFor="contact_email">Contact email</label>
-          <input id="contact_email" name="contact_email" type="email" className="input" maxLength={200} required={invitationType === 'individual'} defaultValue={inv?.contact_email ?? ''} placeholder="Where the link is sent" /></div>
+        <div><label className="label" htmlFor="contact_email">Contact email {invitationType === 'individual' && <span className="font-normal text-muted">(optional)</span>}</label>
+          <input id="contact_email" name="contact_email" type="email" className="input" maxLength={200} defaultValue={inv?.contact_email ?? ''} placeholder="Where the link is sent" /></div>
         {invitationType === 'individual' ? <div><label className="label">Slots</label><p className="input !flex items-center">1 · Individual invitation</p></div>
           : <div><label className="label" htmlFor="slots">Slots</label>
             <input id="slots" name="slots" type="number" min={1} max={1000} className="input" required value={slots} onChange={(e) => setSlots(Number(e.target.value))} /></div>}
