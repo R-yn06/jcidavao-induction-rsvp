@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
+import { rememberAdminVerification } from './adminVerificationCache';
 import { supabase } from './supabase';
 
 export type AdminState = { loading: true } | { loading: false; session: Session | null; isAdmin: boolean; error?: string };
@@ -15,6 +16,7 @@ export function useAdmin(): AdminState {
         const { data, error: e } = await supabase.from('admins').select('user_id').eq('user_id', session.user.id).maybeSingle();
         isAdmin = Boolean(data);
         if (e) error = e.message;
+        if (isAdmin) rememberAdminVerification(session.user.id);
       }
       if (alive) setState({ loading: false, session, isAdmin, error });
     }

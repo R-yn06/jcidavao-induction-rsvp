@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import Logo from '../../components/Logo';
-import { CHECKIN_CHANNEL, CHECKIN_EVENT, readCheckinWelcome, type CheckinWelcome } from '../../lib/checkinRealtime';
+import { hasRecentAdminVerification } from '../../lib/adminVerificationCache';
+import { CHECKIN_CHANNEL, CHECKIN_EVENT, listenForLocalCheckinWelcome, readCheckinWelcome, type CheckinWelcome } from '../../lib/checkinRealtime';
 import { configured, supabase } from '../../lib/supabase';
 import { useAdmin } from '../../lib/useAdmin';
 import { CallMarks, Ornament, Topo } from '../../components/site/ui';
@@ -34,9 +35,28 @@ function AccessMessage({ children }: { children: React.ReactNode }) {
 
 export default function CheckinDisplay() {
   const admin = useAdmin();
-  const isAdmin = !admin.loading && admin.isAdmin;
+  const [networkOnline, setNetworkOnline] = useState(() => navigator.onLine);
   const [guest, setGuest] = useState<CheckinWelcome | null>(null);
   const [status, setStatus] = useState<ChannelStatus>('connecting');
+  const adminSession = admin.loading ? null : admin.session;
+
+  useEffect(() => {
+    const updateNetworkStatus = () => setNetworkOnline(navigator.onLine);
+    window.addEventListener('online', updateNetworkStatus);
+    window.addEventListener('offline', updateNetworkStatus);
+    return () => {
+      window.removeEventListener('online', updateNetworkStatus);
+      window.removeEventListener('offline', updateNetworkStatus);
+    };
+  }, []);
+
+  const networkVerificationFailed = !admin.loading
+    && Boolean(admin.error && /fetch|network|offline|timed out|timeout|load failed/i.test(admin.error));
+  const recentCachedAdmin = !admin.loading
+    && (!networkOnline || networkVerificationFailed)
+    && Boolean(admin.session)
+    && hasRecentAdminVerification(admin.session!.user.id);
+  const isAdmin = !admin.loading && (admin.isAdmin || recentCachedAdmin);
 
   useEffect(() => {
     if (!isAdmin || !configured) return;
@@ -52,15 +72,17 @@ export default function CheckinDisplay() {
         else if (next === 'CHANNEL_ERROR' || next === 'TIMED_OUT' || next === 'CLOSED') setStatus('error');
         else setStatus('connecting');
       });
+    const stopLocalListener = listenForLocalCheckinWelcome(setGuest);
     return () => {
       active = false;
+      stopLocalListener();
       void supabase.removeChannel(channel);
     };
   }, [isAdmin]);
 
   if (admin.loading) return <AccessMessage>Verifying organizer access…</AccessMessage>;
   if (!configured) return <AccessMessage>Supabase is not configured. This private welcome display cannot connect.</AccessMessage>;
-  if (!admin.session || !admin.isAdmin) return <AccessMessage>This display is available to signed-in event organizers only.</AccessMessage>;
+  if (!admin.session || !isAdmin) return <AccessMessage>This display is available to signed-in event organizers only.</AccessMessage>;
 
   const organization = [guest?.org, guest?.grp && guest.grp !== guest.org ? guest.grp : null].filter(Boolean).join(' · ');
   const greeting = [guest?.attendee_position, guest?.attendee].filter(Boolean).join(' ');
@@ -107,6 +129,11 @@ export default function CheckinDisplay() {
         </section>
 
         <footer className="min-h-5 text-center" aria-live="polite">
+          <p className="font-label text-[0.62rem] font-medium tracking-wide text-ivory/65">
+            {networkOnline
+              ? 'Local device · Scanner updates stay within this browser.'
+              : 'Offline · Local-device mode — scanner updates stay within this browser.'}
+          </p>
           {status === 'error' && (
             <p className="font-label text-[0.62rem] font-medium tracking-wide text-ivory/65" role="alert">
               Live greetings are temporarily unavailable.

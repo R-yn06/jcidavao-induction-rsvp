@@ -2,6 +2,7 @@ export const CATEGORIES = [
   ['national_board', 'National Board / Officers'],
   ['partners', 'Partners'],
   ['sister_chapter', 'Sister Chapter'],
+  ['daughter_chapter', 'Daughter Chapter'],
   ['visiting_chapter', 'Visiting Chapters'],
   ['others', 'Others'],
 ] as const;

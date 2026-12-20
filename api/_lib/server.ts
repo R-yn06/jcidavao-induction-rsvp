@@ -53,6 +53,7 @@ export async function sendMail(opts: { to: string; subject: string; html: string
 
 export const CATEGORY_LABEL: Record<string, string> = {
   national_board: 'National Board / Officers', partners: 'Partners', sister_chapter: 'Sister Chapter',
+  daughter_chapter: 'Daughter Chapter',
   visiting_chapter: 'Visiting Chapters', others: 'Others',
 };
 export const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);

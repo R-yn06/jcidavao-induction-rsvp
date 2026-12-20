@@ -1,5 +1,6 @@
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -50,11 +51,38 @@ function vercelApiDev(): Plugin {
   };
 }
 
+function appShellServiceWorker(): Plugin {
+  const templatePath = path.resolve(__dirname, 'src/sw.template.js');
+  return {
+    name: 'app-shell-service-worker',
+    apply: 'build',
+    generateBundle(_options, bundle) {
+      const generatedAssets = Object.keys(bundle)
+        .filter((file) => /\.(?:js|mjs|css)$/.test(file))
+        .map((file) => `/${file}`);
+      const precache = [
+        '/',
+        '/index.html',
+        '/brand/logo-light.png',
+        '/brand/frontier79-white.png',
+        '/brand/ourman-white.png',
+        ...generatedAssets,
+      ];
+      const cacheVersion = createHash('sha256').update(precache.join('\n')).digest('hex').slice(0, 12);
+      const template = fs.readFileSync(templatePath, 'utf8');
+      const source = template
+        .replace('__PRECACHE_ASSETS__', JSON.stringify([...new Set(precache)]))
+        .replace('__CACHE_VERSION__', cacheVersion);
+      this.emitFile({ type: 'asset', fileName: 'sw.js', source });
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   // Make server-only vars from .env / .env.local visible to the /api functions in dev.
   for (const [k, v] of Object.entries(loadEnv(mode, process.cwd(), ''))) process.env[k] ??= v;
   return {
-    plugins: [react(), vercelApiDev()],
+    plugins: [react(), vercelApiDev(), appShellServiceWorker()],
     // ws is a Node dependency of the API code; keep it out of Vite's SSR transform.
     ssr: { external: ['ws', 'nodemailer', 'qrcode', '@supabase/supabase-js'] },
   };
