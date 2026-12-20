@@ -198,6 +198,7 @@ export default function CheckIn() {
             const updated: CachedCheckinTicket = {
               ...previous,
               ...row,
+              status: row.result === 'revoked' ? 'revoked' : previous.status,
               checked_in_at: row.checked_in_at,
             };
             const updatedRows = rosterRef.current.map((ticket) => ticket.id === item.ticketId ? updated : ticket);

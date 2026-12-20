@@ -1,6 +1,6 @@
 import QRCode from 'qrcode';
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import AdminTravelEditor from '../../components/AdminTravelEditor';
 import { AdminHistory } from '../../components/ClaimHistory';
 import { approveReservation } from '../../lib/api';
@@ -49,6 +49,7 @@ function TicketCard({ t, reload }: { t: Ticket; reload: () => void }) {
 
 export default function ReservationDetail() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const [r, setR] = useState<(Reservation & { invitations: { group_name: string; is_public?: boolean; invitation_type?: 'chapter' | 'individual' } | null }) | null>(null);
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
@@ -77,10 +78,45 @@ export default function ReservationDetail() {
     if (error) throw new Error(error.message.includes('over_capacity') ? 'Not enough capacity to reopen this RSVP.' : error.message);
     return ok;
   });
+  function deleteReservation() {
+    if (!r || (r.status !== 'pending' && r.status !== 'approved')) return;
+    const nextStatus = r.status === 'pending' ? 'declined' : 'cancelled';
+    const reason = nextStatus === 'declined' ? window.prompt('Optional reason (not emailed):', '') : undefined;
+    if (reason === null) return;
+    if (!window.confirm(`Delete this reservation? It will be ${nextStatus}, and its QR ticket${tickets.length === 1 ? '' : 's'} will be revoked. The reservation record will remain in the reservations list.`)) return;
+    void setStatus(
+      nextStatus,
+      reason,
+      nextStatus === 'declined' ? 'Reservation declined. Tickets revoked.' : 'Reservation cancelled. Tickets revoked.',
+    );
+  }
   const approve = (resend = false) => run(async () => {
     const res = await approveReservation(r!.id);
     return res.emailSent ? `${resend ? 'Email resent' : 'Approved'}. QR ticket emailed to ${r!.email}.` : `Saved, but the email failed: ${res.emailError}`;
   });
+  async function permanentlyDeleteReservation() {
+    if (!r || (r.status !== 'declined' && r.status !== 'cancelled')) return;
+    const confirmation = window.prompt(
+      `This permanently deletes the reservation, its tickets, history, and travel records. Type ${r.reference} to confirm.`,
+    );
+    if (confirmation === null) return;
+    if (confirmation.trim() !== r.reference) {
+      setMsg('Reference did not match. The reservation was not deleted.');
+      return;
+    }
+
+    setBusy(true);
+    setMsg('');
+    try {
+      const { error } = await supabase.rpc('admin_delete_reservation', { p_id: r.id });
+      if (error) throw new Error(error.message);
+      navigate('/admin/reservations', { replace: true });
+    } catch (e) {
+      setMsg(`Could not permanently delete this reservation: ${(e as Error).message}`);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   if (missing) return <p>Reservation not found. <Link className="text-jci underline" to="/admin/reservations">Back</Link></p>;
   if (!r) return <p className="text-muted">Loading…</p>;
@@ -108,14 +144,20 @@ export default function ReservationDetail() {
           {r.decline_reason && <div><dt className="text-xs text-muted">Reason</dt><dd>{r.decline_reason}</dd></div>}
         </dl>
         <div className="flex flex-wrap gap-3 border-t border-line pt-4">
-          {r.status === 'pending' && (<>
+          {r.status === 'pending' && (
             <button className="btn btn-primary" disabled={busy} onClick={() => approve()}>{busy ? 'Working…' : 'Approve and email ticket'}</button>
-            <button className="btn btn-danger" disabled={busy} onClick={() => { const why = window.prompt('Optional reason (not emailed):', ''); if (why !== null) void setStatus('declined', why, 'Declined. No email was sent.'); }}>Decline</button></>)}
-          {r.status === 'approved' && (<>
+          )}
+          {r.status === 'approved' && (
             <button className="btn btn-ghost" disabled={busy} onClick={() => approve(true)}>{r.email_sent_at ? 'Resend ticket email' : 'Send ticket email'}</button>
-            <button className="btn btn-danger" disabled={busy} onClick={() => { if (window.confirm('Cancel this reservation? Its QR ticket stops working.')) void setStatus('cancelled', undefined, 'Cancelled. Tickets revoked.'); }}>Cancel reservation</button></>)}
+          )}
+          {(r.status === 'pending' || r.status === 'approved') && (
+            <button className="btn btn-danger" disabled={busy} onClick={deleteReservation}>Delete reservation</button>
+          )}
           {(r.status === 'declined' || r.status === 'cancelled') && (
-            <button className="btn btn-ghost" disabled={busy} onClick={() => setStatus('pending', undefined, 'Moved back to pending.')}>Reopen as pending</button>)}
+            <>
+              <button className="btn btn-ghost" disabled={busy} onClick={() => setStatus('pending', undefined, 'Reopened as pending. The old QR is invalid; approval will issue a new ticket.')}>Reopen as pending</button>
+              <button className="btn btn-danger" disabled={busy} onClick={() => void permanentlyDeleteReservation()}>Permanently delete reservation</button>
+            </>)}
         </div>
         {msg && <p className="text-sm" role="status">{msg}</p>}
       </div>
