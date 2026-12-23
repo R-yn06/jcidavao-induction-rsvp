@@ -11,6 +11,7 @@ export function saveError(raw: string) {
   const below = raw.match(/slots_below_claimed:(\d+)/);
   if (below) return `${below[1]} slot(s) are already claimed. Slots cannot go below that.`;
   if (raw.includes('invalid_email')) return 'Contact email is not valid.';
+  if (raw.includes('invalid_position')) return 'Position must be 120 characters or fewer.';
   if (raw.includes('invalid_group')) return 'Enter a JCI Chapter, or an invitation name for groups that are not a chapter.';
   if (raw.includes('invalid_region')) return 'Choose a region.';
   if (raw.includes('invalid_chapter')) return 'Enter the chapter name, e.g. JCI Cebu.';
@@ -72,7 +73,7 @@ export default function InvitationForm({ inv, onSaved, onCancel }: { inv?: Invit
       p_region: region, p_notes: String(f.get('notes')),
     };
     const { data, error: err } = invitationType === 'individual'
-      ? await supabase.rpc('admin_save_individual_invitation', args)
+      ? await supabase.rpc('admin_save_individual_invitation', { ...args, p_position: String(f.get('position') ?? '') })
       : await supabase.rpc('admin_save_invitation', {
         ...args, p_slots: Number(f.get('slots')), p_chapter_name: chapter,
       });
@@ -134,6 +135,10 @@ export default function InvitationForm({ inv, onSaved, onCancel }: { inv?: Invit
           <input id="group" className="input" maxLength={160} value={group} onChange={(e) => setGroup(e.target.value)}
             placeholder={invitationType === 'individual' ? 'Full name of the invited person' : typed || 'e.g. National Board'} required={invitationType === 'individual' || !typed} />
           <p className="mt-1.5 text-xs text-muted">{invitationType === 'individual' ? 'The invitee must use this name when claiming the slot.' : typed ? `Leave blank to use “${match?.name ?? typed}”.` : 'Needed when there is no chapter.'}</p></div>
+        {invitationType === 'individual' && <div>
+          <label className="label" htmlFor="position">Position <span className="font-normal text-muted">(optional)</span></label>
+          <input id="position" name="position" className="input" maxLength={120} defaultValue={inv?.position ?? ''} placeholder="e.g. President" />
+        </div>}
         <div><label className="label" htmlFor="contact_name">Contact person</label>
           <input id="contact_name" name="contact_name" className="input" maxLength={120} defaultValue={inv?.contact_name ?? (invitationType === 'individual' ? inv?.group_name ?? '' : '')} /></div>
         <div><label className="label" htmlFor="contact_email">Contact email {invitationType === 'individual' && <span className="font-normal text-muted">(optional)</span>}</label>

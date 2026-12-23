@@ -23,7 +23,11 @@
   html { scroll-behavior: smooth; }
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
-    *, *::before, *::after { animation: none !important; transition: none !important; }
+    *:not(.invite-opening-motion):not(.invite-opening-motion *),
+    *:not(.invite-opening-motion):not(.invite-opening-motion *)::before,
+    *:not(.invite-opening-motion):not(.invite-opening-motion *)::after {
+      animation: none !important; transition: none !important;
+    }
   }
 }
 
@@ -104,4 +108,175 @@
   .reveal { opacity: 0; transform: translateY(18px); transition: opacity .9s ease, transform .9s cubic-bezier(.2,.7,.2,1); }
   .reveal.is-visible { opacity: 1; transform: none; }
   @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; } }
+
+  /* Private invitation opening moment. */
+  .invite-opening {
+    position: fixed; inset: 0; z-index: 50; display: grid; min-height: 100vh; min-height: 100svh;
+    place-items: center; overflow-x: hidden; overflow-y: auto; isolation: isolate; padding: 2rem 1.25rem;
+    background: transparent;
+  }
+  .invite-opening::before {
+    content: ''; position: absolute; z-index: -1; inset: 0;
+    background:
+      radial-gradient(ellipse at 50% 45%, rgb(32 74 145 / 0.24), transparent 48%),
+      linear-gradient(155deg, #08071C, #17133C 52%, #08071C);
+    transition: opacity .9s ease;
+  }
+  .invite-opening__atmosphere { position: absolute; z-index: -1; inset: 0; overflow: clip; pointer-events: none; }
+  .invite-opening__atmosphere::before {
+    content: ''; position: absolute; inset: 0;
+    background:
+      radial-gradient(ellipse 28rem 24rem at 22% 34%, rgb(0 153 208 / 0.14), transparent 72%),
+      radial-gradient(ellipse 26rem 22rem at 78% 69%, rgb(91 185 181 / 0.11), transparent 72%),
+      radial-gradient(circle at 50% 18%, rgb(242 197 0 / 0.08), transparent 24%);
+    filter: blur(8px); animation: invite-light-drift 22s ease-in-out infinite alternate;
+  }
+  .invite-opening__atmosphere::after {
+    content: ''; position: absolute; inset: 0; opacity: .32;
+    background-image: radial-gradient(circle, rgb(245 242 234 / 0.6) 0.7px, transparent 1px);
+    background-position: 12px 20px; background-size: 89px 97px;
+    mask-image: linear-gradient(115deg, transparent 6%, #000 48%, transparent 92%);
+  }
+  .invite-opening__content {
+    position: relative; display: flex; width: min(100%, 48rem); flex-direction: column; align-items: center;
+    padding: clamp(2rem, 7vh, 4.75rem) 1.25rem clamp(1.5rem, 5vh, 3.5rem); text-align: center;
+    animation: invite-scene-arrive .8s cubic-bezier(.2,.7,.2,1) both;
+  }
+  .invite-opening__content::before {
+    content: ''; position: absolute; inset: .5rem; pointer-events: none; border: 1px solid rgb(245 242 234 / 0.11);
+    mask-image: linear-gradient(#000, #000);
+  }
+  .invite-opening__mark, .invite-opening__eyebrow, .invite-opening__action, .invite-opening__year {
+    font-family: theme('fontFamily.label'); text-transform: uppercase;
+  }
+  .invite-opening__mark {
+    color: #5BB9B5; font-size: .65rem; font-weight: 600; letter-spacing: .34em;
+  }
+  .invite-opening__ornament { margin-top: 1rem; }
+  .invite-opening__eyebrow { margin-top: 1.4rem; color: #F2C500; font-size: .62rem; font-weight: 600; letter-spacing: .3em; }
+  .invite-opening__title { display: flex; flex-direction: column; align-items: center; margin-top: 1rem; color: #F5F2EA; }
+  .invite-opening__sentiment {
+    font-family: theme('fontFamily.serif'); font-size: clamp(1.8rem, 4.6vw, 3rem); font-style: italic;
+    font-weight: 400; letter-spacing: -.025em; line-height: 1.04;
+  }
+  .invite-opening__event {
+    max-width: 38rem; margin-top: .9rem; font-family: theme('fontFamily.display'); font-size: clamp(.9rem, 2.5vw, 1.18rem);
+    font-weight: 400; letter-spacing: .19em; line-height: 1.7; text-transform: uppercase;
+  }
+  .invite-opening__year { margin-top: .35rem; color: rgb(245 242 234 / 0.58); font-size: .65rem; letter-spacing: .32em; }
+  .invite-opening__control {
+    display: flex; min-height: 0; flex-direction: column; align-items: center; margin-top: clamp(1.5rem, 4vh, 2.5rem);
+    border: 0; background: transparent; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  .invite-opening__envelope {
+    position: relative; display: block; width: clamp(16.5rem, 60vw, 24rem); aspect-ratio: 1.72;
+    perspective: 950px; filter: drop-shadow(0 24px 28px rgb(0 0 0 / 0.34));
+  }
+  .invite-opening__envelope-back {
+    position: absolute; z-index: 1; inset: 0; border: 1px solid rgb(245 242 234 / 0.24); border-radius: 3px;
+    background: linear-gradient(145deg, #26366d, #17133C 68%);
+    box-shadow: inset 0 1px 0 rgb(245 242 234 / 0.1);
+  }
+  .invite-opening__letter {
+    position: absolute; z-index: 2; top: 4%; left: 11%; display: flex; width: 78%; height: 87%;
+    flex-direction: column; align-items: center; justify-content: center; gap: .7rem; padding: .8rem;
+    border: 1px solid rgb(23 19 60 / 0.18); background: linear-gradient(145deg, #fffdf7, #e9e4d7);
+    color: #17133C; transform-origin: center; transition: transform .85s cubic-bezier(.2,.75,.18,1) .12s, opacity .38s ease;
+  }
+  .invite-opening__letter-rule { width: 44%; height: 1px; background: rgb(32 74 145 / 0.45); }
+  .invite-opening__letter-rule--short { width: 25%; opacity: .65; }
+  .invite-opening__letter-copy { font-family: theme('fontFamily.serif'); font-size: clamp(1.05rem, 3vw, 1.45rem); font-style: italic; line-height: 1.05; }
+  .invite-opening__envelope-front {
+    position: absolute; z-index: 3; inset: 0; border: 1px solid rgb(245 242 234 / 0.17);
+    background: linear-gradient(150deg, #26366d, #17133C 72%);
+    clip-path: polygon(0 0, 50% 59%, 100% 0, 100% 100%, 0 100%);
+  }
+  .invite-opening__flap {
+    position: absolute; z-index: 4; inset: 0 0 auto; height: 72%; transform-origin: 50% 0;
+    clip-path: polygon(0 0, 100% 0, 50% 83%);
+    background: linear-gradient(165deg, #334780 0%, #26366d 52%, #1d2857 100%);
+    backface-visibility: hidden; transition: transform .62s cubic-bezier(.3,.7,.3,1), filter .4s;
+  }
+  .invite-opening__seal {
+    position: absolute; z-index: 5; top: 38%; left: 50%; display: grid; width: clamp(3.25rem, 13vw, 4.25rem);
+    aspect-ratio: 1; place-items: center; transform: translate(-50%, -50%); border: 1px solid #ffdf77;
+    border-radius: 50%; background: radial-gradient(circle at 32% 28%, #ffe48c, #d4a82c 67%, #927323);
+    box-shadow: 0 2px 6px rgb(0 0 0 / 0.3), inset 0 0 0 3px rgb(23 19 60 / 0.15), inset 0 0 0 4px rgb(255 242 186 / 0.56);
+    transition: transform .35s ease, opacity .35s ease, filter .35s ease;
+  }
+  .invite-opening__seal-mark { display: block; width: 80%; height: 80%; object-fit: contain; }
+  .invite-opening__envelope-back, .invite-opening__envelope-front, .invite-opening__flap, .invite-opening__seal {
+    transition: opacity .35s ease, transform .35s ease, filter .35s ease;
+  }
+  .invite-opening__action {
+    display: inline-block; margin-top: 1.35rem; color: #F5F2EA; font-size: .67rem; font-weight: 600; letter-spacing: .24em;
+    transition: color .25s ease;
+  }
+  .invite-opening__control:hover .invite-opening__seal { filter: brightness(1.12); }
+  .invite-opening__control:hover .invite-opening__action { color: #F2C500; }
+  .invite-opening__control:focus-visible { outline: 3px solid #5BB9B5; outline-offset: .65rem; border-radius: 2px; }
+  .invite-opening__note {
+    margin-top: 1.15rem; color: rgb(245 242 234 / 0.64); font-family: theme('fontFamily.serif'); font-size: 1.05rem;
+    font-style: italic; letter-spacing: .015em;
+  }
+  .invite-opening.is-opening .invite-opening__seal {
+    transform: translate(-50%, -30%) scale(.2) rotate(30deg); opacity: 0; filter: blur(3px);
+  }
+  .invite-opening.is-opening .invite-opening__flap { transform: rotateX(180deg); filter: brightness(.8); }
+  .invite-opening.is-opening .invite-opening__letter { transform: translateY(-112%); }
+  .invite-opening.is-opening .invite-opening__action { color: #F2C500; }
+  .invite-opening.is-zooming::before,
+  .invite-opening.is-zooming .invite-opening__atmosphere { opacity: 0; }
+  .invite-opening.is-zooming .invite-opening__mark,
+  .invite-opening.is-zooming .invite-opening__ornament,
+  .invite-opening.is-zooming .invite-opening__eyebrow,
+  .invite-opening.is-zooming .invite-opening__title,
+  .invite-opening.is-zooming .invite-opening__year,
+  .invite-opening.is-zooming .invite-opening__action,
+  .invite-opening.is-zooming .invite-opening__note {
+    opacity: 0; transition: opacity .35s ease;
+  }
+  .invite-opening.is-zooming .invite-opening__envelope { filter: none; }
+  .invite-opening.is-zooming .invite-opening__envelope-back,
+  .invite-opening.is-zooming .invite-opening__envelope-front,
+  .invite-opening.is-zooming .invite-opening__flap,
+  .invite-opening.is-zooming .invite-opening__seal { opacity: 0; }
+  .invite-opening.is-zooming .invite-opening__letter {
+    transform: translate3d(var(--invite-zoom-x, 0px), var(--invite-zoom-y, 0px), 0) scale(var(--invite-zoom-scale, 1));
+    opacity: 0; transition: transform 1.55s cubic-bezier(.18,.72,.18,1), opacity .4s ease 1.2s;
+  }
+  .invite-page.is-entering {
+    opacity: 0; pointer-events: none; transform: scale(.985);
+    transition: opacity 1.3s cubic-bezier(.2,.7,.2,1), transform 1.5s cubic-bezier(.2,.7,.2,1);
+  }
+  .invite-page.is-entering.is-revealing { opacity: 1; pointer-events: auto; transform: none; }
+  @keyframes invite-light-drift {
+    from { transform: translate3d(-1.5%, -1%, 0) scale(.98); }
+    to { transform: translate3d(1.5%, 1%, 0) scale(1.03); }
+  }
+  @keyframes invite-scene-arrive {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: none; }
+  }
+  @media (max-width: 480px) {
+    .invite-opening { padding-inline: 1rem; }
+    .invite-opening__content { padding-inline: .7rem; }
+    .invite-opening__event { max-width: 19rem; letter-spacing: .14em; }
+    .invite-opening__control { margin-top: 1.4rem; }
+    .invite-opening__envelope { width: min(82vw, 21rem); }
+  }
+  @media (max-height: 600px) {
+    .invite-opening { padding: .5rem 1rem; }
+    .invite-opening__content { padding: .75rem .7rem; }
+    .invite-opening__ornament { margin-top: .35rem; }
+    .invite-opening__eyebrow { margin-top: .5rem; font-size: .58rem; }
+    .invite-opening__title { margin-top: .4rem; }
+    .invite-opening__sentiment { font-size: clamp(1.45rem, 5vh, 1.8rem); }
+    .invite-opening__event { margin-top: .35rem; font-size: .68rem; letter-spacing: .13em; line-height: 1.35; }
+    .invite-opening__year { margin-top: .1rem; font-size: .58rem; }
+    .invite-opening__control { margin-top: .6rem; }
+    .invite-opening__envelope { width: min(56vw, 13rem); }
+    .invite-opening__action { margin-top: .5rem; font-size: .58rem; }
+    .invite-opening__note { margin-top: .35rem; font-size: .9rem; }
+  }
 }

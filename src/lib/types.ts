@@ -22,7 +22,7 @@ export interface Reservation {
 }
 export interface Invitation {
   id: string; code: string; short_code: string; invitation_type: 'chapter' | 'individual';
-  group_name: string; category: Category; contact_name: string | null;
+  group_name: string; position: string | null; category: Category; contact_name: string | null;
   contact_email: string | null; slots: number; status: 'active' | 'revoked'; notes: string | null;
   emailed_at: string | null; created_at: string; chapter_id: string | null; region: string; is_public: boolean;
 }
@@ -42,7 +42,7 @@ export interface PublicStay {
   notes: string | null; updated_by: string | null; updated_at: string; people: string[];
 }
 export interface PublicInvitation {
-  group_name: string; category: Category; slots: number; claimed: number; status: 'active' | 'revoked';
+  group_name: string; position?: string | null; category: Category; slots: number; claimed: number; status: 'active' | 'revoked';
   invitation_type: 'chapter' | 'individual';
   event: { title: string; venue: string | null; starts_at: string | null };
   region: string; travel: boolean; is_public?: boolean; chapter_id: string | null; chapter_name: string | null; chapters: PublicChapter[];
