@@ -1,10 +1,12 @@
-import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useParams } from 'react-router-dom';
 import ChapterSelect, { LockedChapter } from '../components/ChapterSelect';
 import ClaimEditor from '../components/ClaimEditor';
 import Travel, { linkTravelApi, travelStatus } from '../components/invite/Travel';
 import { PublicHistory } from '../components/ClaimHistory';
 import { CallMarks, Ornament } from '../components/site/ui';
+import { SITE } from '../content/site';
 import { categoryLabel } from '../lib/categories';
 import { fmtDate, fmtStamp, fmtTime } from '../lib/format';
 import { RSVP_PATH } from '../config';
@@ -23,6 +25,14 @@ export default function Invite() {
   const { shortCode } = useParams<{ shortCode: string }>();
   const legacy = useMemo(readHash, []);
   const { id, code } = legacy;
+  const [opened, setOpened] = useState(() => new URLSearchParams(window.location.search).get('section') === 'travel');
+  const [opening, setOpening] = useState(false);
+  const [zooming, setZooming] = useState(false);
+  const gateRef = useRef<HTMLElement>(null);
+  const openButtonRef = useRef<HTMLButtonElement>(null);
+  const letterRef = useRef<HTMLSpanElement>(null);
+  const invitationHeadingRef = useRef<HTMLHeadingElement>(null);
+  const openedFromGate = useRef(false);
   const [inv, setInv] = useState<PublicInvitation | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'invalid' | 'error'>('loading');
   const [busy, setBusy] = useState(false);
@@ -65,6 +75,58 @@ export default function Invite() {
     const t = setTimeout(() => document.getElementById('travel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
     return () => clearTimeout(t);
   }, [state]);
+  useEffect(() => {
+    if (opened) {
+      if (openedFromGate.current) {
+        invitationHeadingRef.current?.focus({ preventScroll: true });
+        openedFromGate.current = false;
+      }
+      return;
+    }
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    openButtonRef.current?.focus({ preventScroll: true });
+    const keepFocusInGate = (event: KeyboardEvent) => {
+      if (event.key === 'Tab' && gateRef.current?.contains(document.activeElement)) {
+        event.preventDefault();
+        openButtonRef.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', keepFocusInGate);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', keepFocusInGate);
+    };
+  }, [opened]);
+  useEffect(() => {
+    if (!opening) return;
+    const timeout = window.setTimeout(() => {
+      const letter = letterRef.current;
+      if (letter) {
+        const rect = letter.getBoundingClientRect();
+        gateRef.current?.style.setProperty('--invite-zoom-x', `${window.innerWidth / 2 - (rect.left + rect.width / 2)}px`);
+        gateRef.current?.style.setProperty('--invite-zoom-y', `${window.innerHeight / 2 - (rect.top + rect.height / 2)}px`);
+        gateRef.current?.style.setProperty('--invite-zoom-scale', `${Math.max(window.innerWidth / rect.width, window.innerHeight / rect.height) * 1.08}`);
+      }
+      setZooming(true);
+    }, 1000);
+    return () => window.clearTimeout(timeout);
+  }, [opening]);
+  useEffect(() => {
+    if (!zooming) return;
+    const timeout = window.setTimeout(() => {
+      setOpening(false);
+      setZooming(false);
+      setOpened(true);
+    }, 1750);
+    return () => window.clearTimeout(timeout);
+  }, [zooming]);
+
+  function openInvitation() {
+    if (opening) return;
+    openedFromGate.current = true;
+    setOpening(true);
+  }
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -97,15 +159,56 @@ export default function Invite() {
   const left = inv ? Math.max(inv.slots - inv.claimed, 0) : 0;
   const open = inv?.status === 'active' && left > 0;
 
+  const openingOverlay = !opened && createPortal(
+      <section ref={gateRef} className={`invite-opening invite-opening-motion${opening ? ' is-opening' : ''}${zooming ? ' is-zooming' : ''}`} role="dialog" aria-modal="true" aria-busy={opening} aria-labelledby="invite-opening-title">
+        <div className="invite-opening__atmosphere" aria-hidden="true" />
+        <div className="invite-opening__content">
+          <p className="invite-opening__mark">{SITE.org}<span aria-hidden="true"> · </span>{SITE.yearRoman}</p>
+          <Ornament className="invite-opening__ornament" />
+          <p className="eyebrow invite-opening__eyebrow">A formal invitation</p>
+          <h1 id="invite-opening-title" className="invite-opening__title">
+            <span className="invite-opening__sentiment">You are cordially invited</span>
+            <span className="invite-opening__event">{SITE.eventName}</span>
+          </h1>
+          <p className="invite-opening__year">{SITE.year}</p>
+
+          <button ref={openButtonRef} type="button" className="invite-opening__control" onClick={openInvitation} aria-label="Open your JCI Davao invitation" aria-disabled={opening}>
+            <span className="invite-opening__envelope" aria-hidden="true">
+              <span ref={letterRef} className="invite-opening__letter">
+                <span className="invite-opening__letter-rule" />
+                <span className="invite-opening__letter-copy">With honour,<br />we invite you</span>
+                <span className="invite-opening__letter-rule invite-opening__letter-rule--short" />
+              </span>
+              <span className="invite-opening__envelope-back" />
+              <span className="invite-opening__envelope-front" />
+              <span className="invite-opening__flap" />
+              <span className="invite-opening__seal"><img src="/brand/logo-dark.png" alt="" className="invite-opening__seal-mark" /></span>
+            </span>
+            <span className="invite-opening__action" aria-live="polite">{opening ? 'The invitation is opening' : 'Touch the seal to open'}</span>
+          </button>
+          <p className="invite-opening__note">An evening of oath, honour and fellowship</p>
+        </div>
+      </section>,
+      document.body,
+    );
+
   return (
     <>
+      {openingOverlay}
+      <div className={`invite-page${!opened ? ' invite-opening-motion is-entering' : ''}${zooming ? ' is-revealing' : ''}`} aria-hidden={!opened}>
       <section className="relative overflow-hidden">
         <div className="gala-bg absolute inset-0" />
         <div className="relative mx-auto max-w-3xl px-5 pb-14 pt-32 text-center sm:pt-40">
           <CallMarks />
           <p className="eyebrow mt-10 block">{inv ? (inv.is_public ? 'Your RSVP' : categoryLabel(inv.category)) : 'Invitation'}</p>
-          <h1 className="mt-5 text-2xl font-extralight uppercase leading-[1.2] tracking-[0.16em] text-ivory sm:text-4xl">
-            {inv ? <><span className="block font-serif text-xl normal-case italic tracking-normal text-ivory/80 sm:text-2xl">You are cordially invited,</span><span className="mt-3 block">{inv.group_name}</span></> : 'Your invitation'}
+          <h1 ref={invitationHeadingRef} tabIndex={-1} className="mt-5 text-2xl font-extralight uppercase leading-[1.2] tracking-[0.16em] text-ivory sm:text-4xl">
+            {inv ? <>
+              <span className="block font-serif text-xl normal-case italic tracking-normal text-ivory/80 sm:text-2xl">You are cordially invited,</span>
+              <span className="mt-3 block">{inv.group_name}</span>
+              {inv.invitation_type === 'individual' && inv.position && (
+                <span className="mt-1 block font-label text-base font-medium normal-case tracking-[0.08em] text-teal">{inv.position}</span>
+              )}
+            </> : 'Your invitation'}
           </h1>
           <Ornament className="mt-6" />
           {inv && (
@@ -272,6 +375,7 @@ export default function Invite() {
             </details>
           )}
         </div>
+      </div>
     </>
   );
 }
